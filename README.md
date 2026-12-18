@@ -13,3 +13,7 @@ A 2D pixel-art action game built with HTML5, CSS3, vanilla JavaScript, and Canva
 Level 4 introduces telegraphed calving events that temporarily block one water route.
 Use the other channels while the iceberg drifts, and realign pumps as their target
 angles slowly change.
+
+Level 5 connects pumps into chains and unlocks its final cistern only after the
+others are filled. Complete that last delivery before its countdown expires to
+trigger the victory celebration and final rank screen.

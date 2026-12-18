@@ -64,6 +64,9 @@ const state = {
   icebergs: [],
   calvingEvent: null,
   nextParcelChannel: 0,
+  finalCountdown: null,
+  victoryTimer: 0,
+  gameOverReason: null,
   particles: [],
   snow: createSnow(),
 };
@@ -88,6 +91,9 @@ function loadLevel(index, keepScore = true) {
   state.icebergs = [];
   state.calvingEvent = null;
   state.nextParcelChannel = 0;
+  state.finalCountdown = null;
+  state.victoryTimer = 0;
+  state.gameOverReason = null;
   state.particles = [];
   if (!keepScore) state.score = 0;
 
@@ -190,9 +196,22 @@ function activatePump(pump) {
 }
 
 function deliverToPump(pump) {
-  if (!state.player.carrying || state.player.pumpBattery < 25) return;
-  const cistern = state.level.cisterns.find((c) => c.id === pump.cisternId);
-  if (!cistern || cistern.filled >= cistern.required) return;
+  if (!state.player.carrying || state.player.pumpBattery < 25 || pump.inputAllowed === false) return;
+
+  const route = [];
+  const visited = new Set();
+  let outputPump = pump;
+  while (outputPump) {
+    if (visited.has(outputPump.id)) return;
+    visited.add(outputPump.id);
+    route.push(outputPump);
+    if (!outputPump.nextPumpId) break;
+    outputPump = state.level.pumps.find((candidate) => candidate.id === outputPump.nextPumpId);
+    if (!outputPump) return;
+  }
+
+  const cistern = state.level.cisterns.find((c) => c.id === outputPump.cisternId);
+  if (!cistern || cistern.locked || cistern.filled >= cistern.required) return;
 
   state.player.carrying = false;
   state.player.pumpBattery = Math.max(0, state.player.pumpBattery - 25);
@@ -203,10 +222,19 @@ function deliverToPump(pump) {
   state.liftingParcels.push({
     x: pump.x,
     y: pump.y - 10,
-    targetX: cistern.x,
-    targetY: cistern.y + 8,
+    route: [
+      ...route.slice(1).map((output) => ({
+        x: output.x,
+        y: output.y - 10,
+        pumpId: output.id,
+      })),
+      { x: cistern.x, y: cistern.y + 8 },
+    ],
+    routeIndex: 0,
+    segmentProgress: 0,
+    segmentStartX: pump.x,
+    segmentStartY: pump.y - 10,
     cisternId: cistern.id,
-    progress: 0,
   });
 }
 
@@ -254,6 +282,9 @@ window.addEventListener("keydown", (e) => {
       } else {
         state.mode = "victory";
       }
+    } else if (state.mode === "victory" && state.victoryTimer >= 8) {
+      loadLevel(0, false);
+      state.mode = "playing";
     }
     return;
   }
@@ -282,6 +313,11 @@ canvas.addEventListener("click", (e) => {
     } else {
       state.mode = "victory";
     }
+    return;
+  }
+  if (state.mode === "victory" && state.victoryTimer >= 8) {
+    loadLevel(0, false);
+    state.mode = "playing";
     return;
   }
   if (state.mode !== "playing") return;
@@ -317,6 +353,10 @@ function update(dt) {
     }
   }
 
+  if (state.mode === "victory") {
+    state.victoryTimer += dt;
+    return;
+  }
   if (state.mode !== "playing") return;
 
   const p = state.player;
@@ -324,6 +364,15 @@ function update(dt) {
   // Dual-battery recharge
   p.dashBattery = Math.min(100, p.dashBattery + (state.level.dashBatteryRecharge ?? 22) * dt);
   p.pumpBattery = Math.min(100, p.pumpBattery + (state.level.pumpBatteryRecharge ?? 16) * dt);
+  if (state.finalCountdown !== null) {
+    state.finalCountdown -= dt;
+    if (state.finalCountdown <= 0) {
+      state.finalCountdown = 0;
+      state.gameOverReason = "FINAL CISTERN SEALED - COUNTDOWN EXPIRED";
+      state.mode = "gameover";
+      return;
+    }
+  }
 
   if (p.invulnTimer > 0) p.invulnTimer -= dt;
   if (p.dashTimer > 0) {
@@ -405,16 +454,32 @@ function update(dt) {
   // Update lifting parcels
   for (let i = state.liftingParcels.length - 1; i >= 0; i--) {
     const lp = state.liftingParcels[i];
-    lp.progress += dt * 1.8;
-    lp.x += (lp.targetX - lp.x) * Math.min(1, dt * 4);
-    lp.y += (lp.targetY - lp.y) * Math.min(1, dt * 4);
-    if (lp.progress >= 1) {
+    const waypoint = lp.route[lp.routeIndex];
+    lp.segmentProgress += dt * 1.8;
+    const progress = Math.min(1, lp.segmentProgress);
+    lp.x = lp.segmentStartX + (waypoint.x - lp.segmentStartX) * progress;
+    lp.y = lp.segmentStartY + (waypoint.y - lp.segmentStartY) * progress;
+    if (lp.segmentProgress >= 1) {
+      if (waypoint.pumpId) {
+        const outputPump = state.level.pumps.find((pump) => pump.id === waypoint.pumpId);
+        if (outputPump) {
+          outputPump.activeTimer = 0.8;
+          spawnParticles(outputPump.x, outputPump.y, PALETTE.pumpGlow, 6);
+        }
+      }
+      lp.routeIndex += 1;
+      lp.segmentProgress = 0;
+      lp.segmentStartX = waypoint.x;
+      lp.segmentStartY = waypoint.y;
+    }
+    if (lp.routeIndex >= lp.route.length) {
       const cistern = state.level.cisterns.find((c) => c.id === lp.cisternId);
       if (cistern && cistern.filled < cistern.required) {
         cistern.filled += 1;
         state.score += 100;
         sfx.deliver();
         spawnParticles(cistern.x, cistern.y, PALETTE.pumpGlow, 12);
+        updateFinalCisternGate();
       }
       state.liftingParcels.splice(i, 1);
     }
@@ -424,7 +489,12 @@ function update(dt) {
   if (state.level.cisterns.every((c) => c.filled >= c.required)) {
     state.score += 250 * state.level.id;
     sfx.levelClear();
-    state.mode = "level_clear";
+    if (state.level.finalCistern) {
+      state.victoryTimer = 0;
+      state.mode = "victory";
+    } else {
+      state.mode = "level_clear";
+    }
     return;
   }
 
@@ -478,6 +548,7 @@ function update(dt) {
       sfx.hit();
       spawnParticles(p.x, p.y, PALETTE.danger, 12);
       if (p.hp <= 0) {
+        state.gameOverReason = "CALVING ICEBERGS OVERWHELMED THE HULL";
         state.mode = "gameover";
         return;
       }
@@ -492,6 +563,20 @@ function update(dt) {
     pt.life -= dt;
     if (pt.life <= 0) state.particles.splice(i, 1);
   }
+}
+
+function updateFinalCisternGate() {
+  const gate = state.level.finalCistern;
+  if (!gate || state.finalCountdown !== null) return;
+  const prerequisitesComplete = gate.prerequisites.every((id) => {
+    const cistern = state.level.cisterns.find((candidate) => candidate.id === id);
+    return cistern && cistern.filled >= cistern.required;
+  });
+  if (!prerequisitesComplete) return;
+
+  const finalCistern = state.level.cisterns.find((cistern) => cistern.id === gate.id);
+  if (finalCistern) finalCistern.locked = false;
+  state.finalCountdown = gate.countdown;
 }
 
 function updateCalving(dt) {

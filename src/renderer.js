@@ -30,6 +30,9 @@ export class Renderer {
     this.drawPlayer(state.player, state.time);
     this.drawParticles(state.particles);
     this.drawSnow(state.snow);
+    if (state.mode === "victory" && state.victoryTimer < 8) {
+      this.drawVictoryAnimation(state);
+    }
     this.drawHUD(state);
 
     if (state.mode === "title") {
@@ -39,9 +42,11 @@ export class Renderer {
     } else if (state.mode === "level_clear") {
       this.drawOverlay("CISTERNS FILLED!", `SECTOR ${state.level.id}: ${state.level.name} COMPLETE`, "PRESS SPACE OR CLICK FOR NEXT SECTOR");
     } else if (state.mode === "victory") {
-      this.drawOverlay("FJORD RESTORED!", `ALL SECTORS COMPLETE • SCORE ${state.score}`, "PRESS R TO PLAY AGAIN");
+      if (state.victoryTimer >= 8) {
+        this.drawFinalScoreScreen(state);
+      }
     } else if (state.mode === "gameover") {
-      this.drawOverlay("RIG SHATTERED", "CALVING ICEBERGS OVERWHELMED THE HULL", "PRESS R TO RESTART");
+      this.drawOverlay("RIG SHATTERED", state.gameOverReason ?? "CALVING ICEBERGS OVERWHELMED THE HULL", "PRESS R TO RESTART");
     }
   }
 
@@ -167,16 +172,27 @@ export class Renderer {
   drawCisternPipes(state) {
     const ctx = this.ctx;
     for (const pump of state.level.pumps) {
-      const cistern = state.level.cisterns.find((c) => c.id === pump.cisternId);
-      if (!cistern) continue;
       const aligned = pumpIsAligned(pump, state.level.pumpAlignmentTolerance ?? 0);
+      const nextPump = pump.nextPumpId
+        ? state.level.pumps.find((candidate) => candidate.id === pump.nextPumpId)
+        : null;
+      const cistern = nextPump
+        ? null
+        : state.level.cisterns.find((candidate) => candidate.id === pump.cisternId);
+      if (!nextPump && !cistern) continue;
 
-      ctx.strokeStyle = aligned ? PALETTE.iceLight : PALETTE.iceShadow;
+      ctx.strokeStyle = pump.activeTimer > 0
+        ? PALETTE.pumpGlow
+        : aligned ? PALETTE.iceLight : PALETTE.iceShadow;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(pump.x, pump.y - 12);
-      ctx.lineTo(pump.x, cistern.y + 16);
-      ctx.lineTo(cistern.x, cistern.y + 16);
+      if (nextPump) {
+        ctx.lineTo(nextPump.x, nextPump.y - 12);
+      } else {
+        ctx.lineTo(pump.x, cistern.y + 16);
+        ctx.lineTo(cistern.x, cistern.y + 16);
+      }
       ctx.stroke();
     }
   }
@@ -187,11 +203,11 @@ export class Renderer {
       const x = c.x - 18;
       const y = c.y - 14;
       // Structure frame
-      ctx.fillStyle = PALETTE.navy;
+      ctx.fillStyle = c.locked ? PALETTE.abyss : PALETTE.navy;
       ctx.fillRect(x, y, 36, 26);
-      ctx.fillStyle = PALETTE.brassDark;
+      ctx.fillStyle = c.locked ? PALETTE.navy : PALETTE.brassDark;
       ctx.fillRect(x + 2, y + 2, 32, 22);
-      ctx.fillStyle = PALETTE.brassMid;
+      ctx.fillStyle = c.locked ? PALETTE.iceShadow : PALETTE.brassMid;
       ctx.fillRect(x + 2, y + 2, 32, 3);
 
       // Water fill gauge
@@ -205,10 +221,10 @@ export class Renderer {
       }
 
       // Label
-      ctx.fillStyle = PALETTE.snow;
+      ctx.fillStyle = c.locked ? PALETTE.iceShadow : PALETTE.snow;
       ctx.font = "bold 8px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`${c.filled}/${c.required}`, c.x, y - 3);
+      ctx.fillText(c.locked ? "LOCK" : `${c.filled}/${c.required}`, c.x, y - 3);
 
       if (ratio >= 1 && Math.floor(time * 4) % 2 === 0) {
         ctx.fillStyle = PALETTE.pumpGlow;
@@ -443,6 +459,113 @@ export class Renderer {
     ctx.textAlign = "center";
     ctx.fillStyle = PALETTE.warning;
     ctx.fillText(`SCORE ${state.score}`, 240, 15);
+
+    if (state.finalCountdown !== null) {
+      ctx.fillStyle = state.finalCountdown < 12 ? PALETTE.danger : PALETTE.warning;
+      ctx.textAlign = "center";
+      ctx.fillText(`FINAL CISTERN ${Math.ceil(state.finalCountdown)}s`, 240, 35);
+    }
+  }
+
+  drawVictoryAnimation(state) {
+    const ctx = this.ctx;
+    const time = state.victoryTimer;
+    const fade = Math.max(0, 1 - time / 8);
+    const aurora = ctx.createLinearGradient(0, 0, this.w, 60);
+    aurora.addColorStop(0, `rgba(82, 247, 255, ${0.08 + fade * 0.24})`);
+    aurora.addColorStop(0.5, `rgba(125, 255, 179, ${0.14 + fade * 0.3})`);
+    aurora.addColorStop(1, `rgba(82, 247, 255, ${0.08 + fade * 0.24})`);
+    ctx.fillStyle = aurora;
+    ctx.fillRect(0, 0, this.w, 62);
+
+    for (const [burstTime, centerX, centerY, color] of [
+      [0.4, 82, 100, PALETTE.iceLight],
+      [1.7, 240, 84, PALETTE.warning],
+      [3.1, 396, 104, PALETTE.pumpGlow],
+      [4.6, 160, 115, PALETTE.dashGlow],
+      [5.8, 320, 95, PALETTE.warning],
+    ]) {
+      const age = time - burstTime;
+      if (age < 0 || age > 1.4) continue;
+      const radius = 4 + age * 28;
+      const alpha = 1 - age / 1.4;
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      for (let ray = 0; ray < 14; ray++) {
+        const angle = (ray / 14) * Math.PI * 2;
+        const inner = radius * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+        ctx.lineTo(centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    const cistern = state.level.cisterns.find(
+      (candidate) => candidate.id === state.level.finalCistern?.id,
+    );
+    if (cistern) {
+      const rimY = cistern.y - 14;
+      ctx.fillStyle = "rgba(72, 181, 214, 0.85)";
+      ctx.fillRect(cistern.x - 2, 20, 4, Math.max(0, rimY - 20));
+      ctx.fillRect(cistern.x - 10, 20, 3, Math.max(0, rimY - 20));
+      ctx.fillRect(cistern.x + 7, 20, 3, Math.max(0, rimY - 20));
+      for (let drop = 0; drop < 5; drop++) {
+        const dropY = 20 + ((time * 58 + drop * 9) % Math.max(1, rimY - 20));
+        const dropX = cistern.x + ((drop % 3) - 1) * 7;
+        ctx.fillStyle = drop % 2 ? PALETTE.iceLight : PALETTE.snow;
+        ctx.fillRect(Math.round(dropX), Math.round(dropY), 3, 5);
+      }
+      ctx.fillStyle = PALETTE.iceLight;
+      ctx.fillRect(cistern.x - 14, rimY - 2, 28, 2);
+    }
+
+    ctx.fillStyle = "rgba(6, 16, 31, 0.42)";
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.textAlign = "center";
+    ctx.fillStyle = PALETTE.iceLight;
+    ctx.font = "bold 19px monospace";
+    ctx.fillText("FJORD RESTORED!", this.w / 2, 172);
+    ctx.fillStyle = PALETTE.snow;
+    ctx.font = "9px monospace";
+    ctx.fillText("THE FINAL CISTERN OVERFLOWS", this.w / 2, 190);
+  }
+
+  drawFinalScoreScreen(state) {
+    const ctx = this.ctx;
+    ctx.fillStyle = "rgba(6, 16, 31, 0.88)";
+    ctx.fillRect(0, 0, this.w, this.h);
+
+    const rank = state.score >= 11000
+      ? "ARCHIMEDES LEGEND"
+      : state.score >= 9000
+        ? "MASTER ENGINEER"
+        : state.score >= 7000
+          ? "FJORD SAVIOR"
+          : "GLACIER SURVIVOR";
+    ctx.textAlign = "center";
+    ctx.fillStyle = PALETTE.iceLight;
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("FINAL VICTORY", this.w / 2, 70);
+    ctx.fillStyle = PALETTE.warning;
+    ctx.font = "bold 12px monospace";
+    ctx.fillText(rank, this.w / 2, 108);
+    ctx.fillStyle = PALETTE.snow;
+    ctx.font = "10px monospace";
+    ctx.fillText(`TOTAL SCORE  ${state.score}`, this.w / 2, 135);
+
+    ctx.fillStyle = PALETTE.iceShadow;
+    ctx.fillRect(this.w / 2 - 68, 166, 136, 30);
+    ctx.strokeStyle = PALETTE.iceLight;
+    ctx.strokeRect(this.w / 2 - 68, 166, 136, 30);
+    ctx.fillStyle = PALETTE.snow;
+    ctx.font = "bold 11px monospace";
+    ctx.fillText("PLAY AGAIN", this.w / 2, 185);
+    ctx.fillStyle = PALETTE.iceLight;
+    ctx.font = "8px monospace";
+    ctx.fillText("PRESS SPACE OR CLICK", this.w / 2, 218);
   }
 
   drawOverlay(title, subtitle, prompt) {
