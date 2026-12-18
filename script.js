@@ -329,15 +329,22 @@ const STATE_HANDLERS = {
   },
   [STATES.PLAYING]: {
     label: "PLAYING",
-    enter() {
-      initPlayerRig();
-      initPumps();
-      initCisternsAndParcels();
+    enter(prevState) {
+      if (prevState !== STATES.PAUSED) {
+        restartLevel();
+      }
     },
     exit() {},
     update(dt) {
-      if (Input.wasPressed("KeyP")) {
+      const pauseBtn = { x: 816, y: 12, w: 62, h: 24 };
+      const restartBtn = { x: 884, y: 12, w: 64, h: 24 };
+
+      if (Input.wasPressed("KeyP") || (Input.mouse.justClicked && pointInRect(Input.mouse.x, Input.mouse.y, pauseBtn))) {
         setState(STATES.PAUSED);
+        return;
+      }
+      if (Input.wasPressed("KeyR") || (Input.mouse.justClicked && pointInRect(Input.mouse.x, Input.mouse.y, restartBtn))) {
+        restartLevel();
         return;
       }
       if (Input.wasPressed("KeyL")) {
@@ -348,6 +355,8 @@ const STATE_HANDLERS = {
         setState(STATES.GAME_OVER);
         return;
       }
+
+      levelTimer += dt;
       updatePlayerRig(dt);
       updatePumps(dt);
       updateParcels(dt);
@@ -355,11 +364,47 @@ const STATE_HANDLERS = {
   },
   [STATES.PAUSED]: {
     label: "PAUSED",
-    enter() {},
+    enter() {
+      pauseMenuIndex = 0;
+    },
     exit() {},
     update() {
-      if (Input.wasPressed("KeyP")) setState(STATES.PLAYING);
-      else if (Input.wasPressed("KeyR")) setState(STATES.TITLE);
+      const pauseItems = [
+        { label: "RESUME", action: () => setState(STATES.PLAYING) },
+        { label: "RESTART", action: () => { restartLevel(); setState(STATES.PLAYING); } },
+        { label: "MENU", action: () => setState(STATES.TITLE) },
+      ];
+
+      if (Input.wasPressed("KeyP")) {
+        setState(STATES.PLAYING);
+        return;
+      }
+      if (Input.wasPressed("KeyR")) {
+        restartLevel();
+        setState(STATES.PLAYING);
+        return;
+      }
+      if (Input.wasPressed("Escape")) {
+        setState(STATES.TITLE);
+        return;
+      }
+      if (Input.anyPressed(CONFIG.keys.up)) pauseMenuIndex = (pauseMenuIndex + 2) % 3;
+      if (Input.anyPressed(CONFIG.keys.down)) pauseMenuIndex = (pauseMenuIndex + 1) % 3;
+
+      for (let i = 0; i < pauseItems.length; i++) {
+        const rect = { x: 360, y: 225 + i * 56, w: 240, h: 42 };
+        if (pointInRect(Input.mouse.x, Input.mouse.y, rect)) {
+          pauseMenuIndex = i;
+          if (Input.mouse.justClicked) {
+            pauseItems[i].action();
+            return;
+          }
+        }
+      }
+
+      if (Input.wasPressed("Space") || Input.wasPressed("Enter")) {
+        pauseItems[pauseMenuIndex].action();
+      }
     },
   },
   [STATES.LEVEL_CLEAR]: {
@@ -583,10 +628,116 @@ function renderStateScreen() {
     return;
   }
 
+function renderHUD() {
+  const { width } = CONFIG.resolution;
+  const lvl = LEVEL_DATA[selectedLevelIndex];
+  const totalReq = cisterns.reduce((acc, c) => acc + c.required, 0);
+  const fullCisterns = cisterns.filter((c) => c.filled >= c.required).length;
+  const selPump = getSelectedPump();
+  const mins = String(Math.floor(levelTimer / 60)).padStart(2, "0");
+  const secs = String(Math.floor(levelTimer % 60)).padStart(2, "0");
+
+  // Top HUD bar
+  ctx.fillStyle = "rgba(6, 16, 31, 0.86)";
+  ctx.fillRect(0, 0, width, 54);
+  ctx.fillStyle = CONFIG.palette.iceShadow;
+  ctx.fillRect(0, 54, width, 2);
+
+  // Left: Level, Timer, Cistern Status
+  ctx.textAlign = "left";
+  ctx.fillStyle = CONFIG.palette.iceLight;
+  ctx.font = "bold 13px monospace";
+  ctx.fillText(`SEC ${lvl.id}: ${lvl.name}`, 14, 18);
+  ctx.fillStyle = CONFIG.palette.snow;
+  ctx.font = "12px monospace";
+  ctx.fillText(`TIME ${mins}:${secs}  |  CISTERNS ${fullCisterns}/${cisterns.length}`, 14, 38);
+
+  // Center: Score, Delivered, Pump Rotation Indicator
+  ctx.textAlign = "center";
+  ctx.fillStyle = CONFIG.palette.warning;
+  ctx.font = "bold 13px monospace";
+  ctx.fillText(`SCORE ${score}  |  DELIVERED ${deliveries}/${totalReq}`, 430, 18);
+
+  if (selPump) {
+    const deg = Math.round(((normalizeAngle(selPump.tiltAngle) * 180) / Math.PI + 360) % 360);
+    const aligned = isPumpAligned(selPump);
+    ctx.fillStyle = aligned ? CONFIG.palette.pumpGlow : CONFIG.palette.warning;
+    ctx.font = "12px monospace";
+    ctx.fillText(
+      `PUMP ${selPump.id.toUpperCase()}: ${deg}° ${selPump.direction > 0 ? "CW" : "CCW"} (${aligned ? "ALIGNED" : "MISALIGNED"})`,
+      430,
+      38
+    );
+  }
+
+  // Right: Two Battery Meters (wired to placeholder values), Dash Availability, Pause/Restart Buttons
+  const dashBat = playerRig.dashBattery ?? 100;
+  const pumpBat = playerRig.pumpBattery ?? 100;
+  const dashReady = dashBat >= CONFIG.battery.dashCost;
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = CONFIG.palette.dashGlow;
+  ctx.font = "bold 11px monospace";
+  ctx.fillText("DASH", 675, 17);
+  ctx.fillStyle = CONFIG.palette.navy;
+  ctx.fillRect(680, 8, 72, 11);
+  ctx.fillStyle = dashReady ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
+  ctx.fillRect(681, 9, Math.round(70 * (dashBat / 100)), 9);
+
+  ctx.fillStyle = CONFIG.palette.pumpGlow;
+  ctx.fillText("PUMP", 675, 36);
+  ctx.fillStyle = CONFIG.palette.navy;
+  ctx.fillRect(680, 27, 72, 11);
+  ctx.fillStyle = pumpBat > 20 ? CONFIG.palette.pumpGlow : CONFIG.palette.danger;
+  ctx.fillRect(681, 28, Math.round(70 * (pumpBat / 100)), 9);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = dashReady ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
+  ctx.font = "bold 10px monospace";
+  ctx.fillText(dashReady ? "DASH RDY" : "LOW", 758, 17);
+
+  // Clickable Pause & Restart buttons
+  const pauseBtn = { x: 816, y: 12, w: 62, h: 24 };
+  const restartBtn = { x: 884, y: 12, w: 64, h: 24 };
+  for (const [btn, label] of [[pauseBtn, "PAUSE"], [restartBtn, "RESET"]]) {
+    const hover = pointInRect(Input.mouse.x, Input.mouse.y, btn);
+    ctx.fillStyle = hover ? CONFIG.palette.iceShadow : CONFIG.palette.navy;
+    ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+    ctx.strokeStyle = CONFIG.palette.iceLight;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(btn.x, btn.y, btn.w, btn.h);
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "bold 11px monospace";
+    ctx.fillText(label, btn.x + btn.w / 2, btn.y + 16);
+  }
+}
+
   if (currentState === STATES.PLAYING) {
     renderCisternsAndParcels();
     renderPumps();
     renderPlayerRig();
+    renderHUD();
+    return;
+  }
+
+  if (currentState === STATES.PAUSED) {
+    renderCisternsAndParcels();
+    renderPumps();
+    renderPlayerRig();
+    renderHUD();
+
+    ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
+    ctx.fillRect(0, 0, width, CONFIG.resolution.height);
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.iceLight;
+    ctx.font = "bold 36px monospace";
+    ctx.fillText("PAUSED", width / 2, 175);
+
+    const pauseLabels = ["RESUME (P)", "RESTART (R)", "MENU (ESC)"];
+    pauseLabels.forEach((lbl, i) => {
+      drawButton(360, 225 + i * 56, 240, 42, lbl, pauseMenuIndex === i);
+    });
     return;
   }
 
@@ -1325,7 +1476,15 @@ let parcels = [];
 let score = 0;
 let deliveries = 0;
 let consecutiveDeliveries = 0;
-let levelComplete = false;
+let levelTimer = 0;
+let pauseMenuIndex = 0;
+
+function restartLevel() {
+  levelTimer = 0;
+  initPlayerRig();
+  initPumps();
+  initCisternsAndParcels();
+}
 
 function normalizeAngle(a) {
   let res = a % (Math.PI * 2);
