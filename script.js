@@ -329,12 +329,24 @@ const STATE_HANDLERS = {
   },
   [STATES.PLAYING]: {
     label: "PLAYING",
-    enter() {},
+    enter() {
+      initPlayerRig();
+    },
     exit() {},
-    update() {
-      if (Input.wasPressed("KeyP")) setState(STATES.PAUSED);
-      else if (Input.wasPressed("KeyL")) setState(STATES.LEVEL_CLEAR);
-      else if (Input.wasPressed("KeyG")) setState(STATES.GAME_OVER);
+    update(dt) {
+      if (Input.wasPressed("KeyP")) {
+        setState(STATES.PAUSED);
+        return;
+      }
+      if (Input.wasPressed("KeyL")) {
+        setState(STATES.LEVEL_CLEAR);
+        return;
+      }
+      if (Input.wasPressed("KeyG")) {
+        setState(STATES.GAME_OVER);
+        return;
+      }
+      updatePlayerRig(dt);
     },
   },
   [STATES.PAUSED]: {
@@ -567,7 +579,12 @@ function renderStateScreen() {
     return;
   }
 
-  // Generic overlay for PLAYING / PAUSED / LEVEL_CLEAR / GAME_OVER
+  if (currentState === STATES.PLAYING) {
+    renderPlayerRig();
+    return;
+  }
+
+  // Generic overlay for PAUSED / LEVEL_CLEAR / GAME_OVER
   const handler = STATE_HANDLERS[currentState];
   ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
   ctx.fillRect(180, 170, width - 360, 200);
@@ -1030,4 +1047,147 @@ function renderBackdrop(backdrop = DEFAULT_BACKDROP, parallaxX = 0) {
   for (const s of snowParticles) {
     ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
   }
+}
+
+// --- Player Rig Physics & Navigable Channels ---
+const playerRig = {
+  x: 480,
+  y: 440,
+  vx: 0,
+  vy: 0,
+  radius: 18,
+  accel: 920,
+  drag: 6.5,
+  maxSpeed: 210,
+  flipX: false,
+  wakeTimer: 0,
+  wake: [],
+};
+
+function initPlayerRig() {
+  playerRig.x = 480;
+  playerRig.y = 440;
+  playerRig.vx = 0;
+  playerRig.vy = 0;
+  playerRig.wake = [];
+}
+
+function isInsideChannels(x, y, r, channels) {
+  return channels.some(
+    (ch) => x - r >= ch.x && x + r <= ch.x + ch.w && y - r >= ch.y && y + r <= ch.y + ch.h
+  );
+}
+
+function clampToNearestChannel(x, y, r, channels) {
+  let bestX = x;
+  let bestY = y;
+  let bestDist = Infinity;
+  for (const ch of channels) {
+    const cx = Math.max(ch.x + r, Math.min(ch.x + ch.w - r, x));
+    const cy = Math.max(ch.y + r, Math.min(ch.y + ch.h - r, y));
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < bestDist) {
+      bestDist = d;
+      bestX = cx;
+      bestY = cy;
+    }
+  }
+  return { x: bestX, y: bestY };
+}
+
+function updatePlayerRig(dt) {
+  let ix = 0;
+  let iy = 0;
+  if (Input.anyPressed(CONFIG.keys.left) || CONFIG.keys.left.some((k) => Input.isDown(k))) ix -= 1;
+  if (Input.anyPressed(CONFIG.keys.right) || CONFIG.keys.right.some((k) => Input.isDown(k))) ix += 1;
+  if (Input.anyPressed(CONFIG.keys.up) || CONFIG.keys.up.some((k) => Input.isDown(k))) iy -= 1;
+  if (Input.anyPressed(CONFIG.keys.down) || CONFIG.keys.down.some((k) => Input.isDown(k))) iy += 1;
+
+  // Diagonal normalization
+  if (ix !== 0 && iy !== 0) {
+    const inv = 1 / Math.SQRT2;
+    ix *= inv;
+    iy *= inv;
+  }
+
+  if (ix !== 0) playerRig.flipX = ix < 0;
+
+  // Acceleration
+  playerRig.vx += ix * playerRig.accel * dt;
+  playerRig.vy += iy * playerRig.accel * dt;
+
+  // Exponential water drag when no input on axis
+  const damping = Math.exp(-playerRig.drag * dt);
+  if (ix === 0) playerRig.vx *= damping;
+  if (iy === 0) playerRig.vy *= damping;
+
+  // Speed cap
+  const speed = Math.hypot(playerRig.vx, playerRig.vy);
+  if (speed > playerRig.maxSpeed) {
+    const scale = playerRig.maxSpeed / speed;
+    playerRig.vx *= scale;
+    playerRig.vy *= scale;
+  }
+
+  const channels = DEFAULT_BACKDROP.channels;
+
+  // Smooth wall slide: resolve X then Y independently
+  const nextX = playerRig.x + playerRig.vx * dt;
+  if (isInsideChannels(nextX, playerRig.y, playerRig.radius, channels)) {
+    playerRig.x = nextX;
+  } else {
+    const clamped = clampToNearestChannel(nextX, playerRig.y, playerRig.radius, channels);
+    playerRig.x = clamped.x;
+    playerRig.vx = 0;
+  }
+
+  const nextY = playerRig.y + playerRig.vy * dt;
+  if (isInsideChannels(playerRig.x, nextY, playerRig.radius, channels)) {
+    playerRig.y = nextY;
+  } else {
+    const clamped = clampToNearestChannel(playerRig.x, nextY, playerRig.radius, channels);
+    playerRig.y = clamped.y;
+    playerRig.vy = 0;
+  }
+
+  // Wake / trail effect
+  if (speed > 24) {
+    playerRig.wakeTimer -= dt;
+    if (playerRig.wakeTimer <= 0) {
+      playerRig.wakeTimer = 0.045;
+      playerRig.wake.push({
+        x: playerRig.x - (playerRig.vx / speed) * 14,
+        y: playerRig.y + 8,
+        life: 0.45,
+        maxLife: 0.45,
+        size: 6,
+      });
+    }
+  }
+
+  for (let i = playerRig.wake.length - 1; i >= 0; i--) {
+    const w = playerRig.wake[i];
+    w.life -= dt;
+    w.size += dt * 10;
+    if (w.life <= 0) playerRig.wake.splice(i, 1);
+  }
+}
+
+function renderPlayerRig() {
+  // Wake trail
+  for (const w of playerRig.wake) {
+    const alpha = Math.max(0, w.life / w.maxLife) * 0.45;
+    ctx.fillStyle = `rgba(140, 232, 255, ${alpha})`;
+    ctx.fillRect(Math.round(w.x - w.size / 2), Math.round(w.y - 2), Math.round(w.size), 4);
+  }
+
+  // Gentle bobbing on water
+  const bobY = Math.sin(backdropTime * 3.2) * 3;
+  const frame = Math.floor(backdropTime * 5) % SPRITES.rig.length;
+  drawSprite(ctx, SPRITES.rig[frame], playerRig.x, playerRig.y + bobY, {
+    scale: 3,
+    flipX: playerRig.flipX,
+    glow: CONFIG.palette.dashGlow,
+    glowBlur: 8,
+  });
 }
