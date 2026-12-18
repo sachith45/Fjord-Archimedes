@@ -396,6 +396,9 @@ const STATE_HANDLERS = {
       updatePumps(dt);
       updateParcels(dt);
       updateHazards(dt);
+      updateParticles(dt);
+      updateFloatingTexts(dt);
+      updateCamera(dt);
       updateTutorial();
     },
   },
@@ -816,13 +819,15 @@ function renderHUD() {
 
   if (currentState === STATES.PLAYING) {
     ctx.save();
-    if (shakeTimer > 0) {
-      ctx.translate((Math.random() - 0.5) * shakeIntensity * 2, (Math.random() - 0.5) * shakeIntensity * 2);
-    }
+    const sx = shakeTimer > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+    const sy = shakeTimer > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
+    ctx.translate(Math.round(-camX + sx), Math.round(-camY + sy));
     renderHazards();
     renderCisternsAndParcels();
     renderPumps();
     renderPlayerRig();
+    renderParticles();
+    renderFloatingTexts();
     ctx.restore();
     renderHUD();
     renderTutorialBanner();
@@ -1480,8 +1485,11 @@ function updatePlayerRig(dt) {
     if (drainPower(CONFIG.battery.dashCost)) {
       playerRig.dashTimer = 0.2;
       playerRig.dashCooldown = 0.35;
+      SFX.dash();
+      emitParticleBurst("water_splash", playerRig.x, playerRig.y, 10);
     } else {
       playerRig.lowPowerFlash = 0.8;
+      SFX.lowBattery();
     }
   }
 
@@ -1866,7 +1874,11 @@ function updateParcels(dt) {
           cistern.filled += 1;
           deliveries += 1;
           consecutiveDeliveries += 1;
-          score += 100 + (consecutiveDeliveries - 1) * 25;
+          const pts = 100 + (consecutiveDeliveries - 1) * 25;
+          score += pts;
+          SFX.delivery();
+          emitParticleBurst("delivery_sparkle", cistern.x, cistern.y, 18);
+          spawnFloatingText(cistern.x, cistern.y - 20, `+${pts}`);
         }
         // Respawn a new parcel in channel if more are needed
         if (cisterns.some((c) => c.filled < c.required)) {
@@ -2098,3 +2110,154 @@ function renderHazards() {
     drawIceberg(berg);
   }
 }
+
+// --- Pooled Particle System (400 slots) & Floating Score Text ---
+const PARTICLE_POOL_SIZE = 400;
+const particlePool = Array.from({ length: PARTICLE_POOL_SIZE }, () => ({
+  active: false,
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  life: 0,
+  maxLife: 1,
+  size: 2,
+  color: "#eef8ff",
+  gravity: 0,
+}));
+
+function spawnParticle(x, y, vx, vy, life, size, color, gravity = 0) {
+  for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+    const p = particlePool[i];
+    if (!p.active) {
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.vx = vx;
+      p.vy = vy;
+      p.life = life;
+      p.maxLife = life;
+      p.size = size;
+      p.color = color;
+      p.gravity = gravity;
+      return;
+    }
+  }
+}
+
+function emitParticleBurst(type, x, y, count = 12) {
+  const presets = {
+    water_splash: { color: CONFIG.palette.iceLight, speed: 90, gravity: 180, size: 3 },
+    ice_shards: { color: CONFIG.palette.snow, speed: 140, gravity: 220, size: 3 },
+    snow_puffs: { color: CONFIG.palette.snow, speed: 45, gravity: -15, size: 2 },
+    pump_sparks: { color: CONFIG.palette.warning, speed: 110, gravity: 90, size: 2 },
+    delivery_sparkle: { color: CONFIG.palette.pumpGlow, speed: 120, gravity: -30, size: 3 },
+  };
+  const cfg = presets[type] || presets.water_splash;
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = cfg.speed * (0.4 + Math.random() * 0.8);
+    spawnParticle(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd, 0.35 + Math.random() * 0.35, cfg.size, cfg.color, cfg.gravity);
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+    const p = particlePool[i];
+    if (!p.active) continue;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += p.gravity * dt;
+    p.life -= dt;
+    if (p.life <= 0) p.active = false;
+  }
+}
+
+function renderParticles() {
+  for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+    const p = particlePool[i];
+    if (!p.active) continue;
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+const floatingTexts = [];
+function spawnFloatingText(x, y, text, color = CONFIG.palette.pumpGlow) {
+  floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+}
+
+function updateFloatingTexts(dt) {
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+}
+
+function renderFloatingTexts() {
+  ctx.textAlign = "center";
+  ctx.font = "bold 14px monospace";
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --- Camera Easing ---
+let camX = 0;
+let camY = 0;
+function updateCamera(dt) {
+  const targetX = (playerRig.x - CONFIG.resolution.width / 2) * 0.06;
+  const targetY = (playerRig.y - CONFIG.resolution.height / 2) * 0.04;
+  const ease = Math.min(1, dt * 6);
+  camX += (targetX - camX) * ease;
+  camY += (targetY - camY) * ease;
+}
+
+// --- WebAudio Synthesizer + Mute Toggle ---
+const SFX = {
+  ctx: null,
+  muted: false,
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+  },
+  tone(freq, dur, type = "square", vol = 0.06, slideTo = null) {
+    if (this.muted) return;
+    this.ensure();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  },
+  splash() { this.tone(380, 0.1, "sine", 0.06, 620); },
+  dash() { this.tone(300, 0.15, "sawtooth", 0.06, 110); },
+  pumpHum() { this.tone(160, 0.08, "triangle", 0.05, 220); },
+  lowBattery() { this.tone(180, 0.14, "square", 0.06, 120); },
+  delivery() { this.tone(523, 0.12, "triangle", 0.07, 880); },
+  collision() { this.tone(120, 0.22, "sawtooth", 0.09, 45); },
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyM") {
+    SFX.muted = !SFX.muted;
+  }
+});
