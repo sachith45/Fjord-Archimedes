@@ -21,6 +21,7 @@ function cloneLevel(index) {
     platforms: src.platforms.map((pl) => ({ ...pl })),
     channels: src.channels.map((ch) => ({ ...ch })),
     icebergLanes: src.icebergLanes.map((l) => ({ ...l, timer: 1.5 + Math.random() * 2 })),
+    calving: src.calving ? { ...src.calving, timer: src.calving.initialDelay } : null,
   };
 }
 
@@ -61,6 +62,8 @@ const state = {
   parcels: [],
   liftingParcels: [],
   icebergs: [],
+  calvingEvent: null,
+  nextParcelChannel: 0,
   particles: [],
   snow: createSnow(),
 };
@@ -74,8 +77,8 @@ function loadLevel(index, keepScore = true) {
   state.player.vx = 0;
   state.player.vy = 0;
   state.player.hp = state.player.maxHp;
-  state.player.dashBattery = 100;
-  state.player.pumpBattery = 100;
+  state.player.dashBattery = state.level.initialDashBattery ?? 100;
+  state.player.pumpBattery = state.level.initialPumpBattery ?? 100;
   state.player.dashTimer = 0;
   state.player.invulnTimer = 0;
   state.player.carrying = false;
@@ -83,6 +86,8 @@ function loadLevel(index, keepScore = true) {
   state.parcels = [];
   state.liftingParcels = [];
   state.icebergs = [];
+  state.calvingEvent = null;
+  state.nextParcelChannel = 0;
   state.particles = [];
   if (!keepScore) state.score = 0;
 
@@ -92,13 +97,35 @@ function loadLevel(index, keepScore = true) {
 }
 
 function spawnParcel() {
-  const ch = state.level.channels[0];
-  if (!ch) return;
+  const channels = state.level.channels;
+  if (channels.length === 0) return;
+  let channelIndex = -1;
+  for (let offset = 0; offset < channels.length; offset++) {
+    const candidate = (state.nextParcelChannel + offset) % channels.length;
+    if (!isChannelBlocked(candidate)) {
+      channelIndex = candidate;
+      break;
+    }
+  }
+  if (channelIndex === -1) return;
+  const ch = channels[channelIndex];
+  state.nextParcelChannel = (channelIndex + 1) % channels.length;
   state.parcels.push({
     x: ch.x + 20 + Math.random() * (ch.w - 40),
     y: ch.y + 8 + Math.random() * (ch.h - 16),
     dir: ch.dir,
+    channelIndex,
   });
+}
+
+function isChannelBlocked(channelIndex) {
+  return state.calvingEvent?.phase === "blocking" &&
+    state.calvingEvent.channelIndex === channelIndex;
+}
+
+function isPumpAligned(pump) {
+  const difference = ((pump.angle - pump.targetAngle + 6) % 4) - 2;
+  return Math.abs(difference) <= (state.level.pumpAlignmentTolerance ?? 0);
 }
 
 function spawnParticles(x, y, color, count = 8) {
@@ -143,7 +170,7 @@ function rotatePump(delta) {
 
 function activatePump(pump) {
   if (!pump) return;
-  if (pump.angle !== pump.targetAngle) {
+  if (!isPumpAligned(pump)) {
     // Rotate toward alignment if not aligned yet
     pump.angle = (pump.angle + 1) % 4;
     sfx.rotate();
@@ -293,8 +320,8 @@ function update(dt) {
   const p = state.player;
 
   // Dual-battery recharge
-  p.dashBattery = Math.min(100, p.dashBattery + 22 * dt);
-  p.pumpBattery = Math.min(100, p.pumpBattery + 16 * dt);
+  p.dashBattery = Math.min(100, p.dashBattery + (state.level.dashBatteryRecharge ?? 22) * dt);
+  p.pumpBattery = Math.min(100, p.pumpBattery + (state.level.pumpBatteryRecharge ?? 16) * dt);
 
   if (p.invulnTimer > 0) p.invulnTimer -= dt;
   if (p.dashTimer > 0) {
@@ -331,7 +358,7 @@ function update(dt) {
   if (!p.carrying) {
     for (let i = state.parcels.length - 1; i >= 0; i--) {
       const parcel = state.parcels[i];
-      if (Math.hypot(parcel.x - p.x, parcel.y - p.y) < 16) {
+      if (!isChannelBlocked(parcel.channelIndex) && Math.hypot(parcel.x - p.x, parcel.y - p.y) < 16) {
         p.carrying = true;
         state.parcels.splice(i, 1);
         sfx.pickup();
@@ -348,15 +375,17 @@ function update(dt) {
 
   // Drift parcels in channels
   for (const parcel of state.parcels) {
+    if (isChannelBlocked(parcel.channelIndex)) continue;
+    const channel = state.level.channels[parcel.channelIndex] ?? state.level.channels[0];
     parcel.x += parcel.dir * 14 * dt;
-    if (parcel.x < 24) parcel.x = WIDTH - 28;
-    if (parcel.x > WIDTH - 24) parcel.x = 28;
+    if (parcel.x < channel.x + 20) parcel.x = channel.x + channel.w - 20;
+    if (parcel.x > channel.x + channel.w - 20) parcel.x = channel.x + 20;
   }
 
   // Auto-deliver when rig touches an aligned pump while carrying
   if (p.carrying) {
     for (const pump of state.level.pumps) {
-      if (pump.angle === pump.targetAngle && Math.hypot(pump.x - p.x, pump.y - p.y) < 24) {
+      if (isPumpAligned(pump) && Math.hypot(pump.x - p.x, pump.y - p.y) < 24) {
         deliverToPump(pump);
         break;
       }
@@ -366,6 +395,9 @@ function update(dt) {
   // Update pumps
   for (const pump of state.level.pumps) {
     if (pump.activeTimer > 0) pump.activeTimer -= dt;
+    if (pump.targetDrift) {
+      pump.targetAngle = (pump.targetAngle + pump.targetDrift * dt + 4) % 4;
+    }
   }
 
   // Update lifting parcels
@@ -395,6 +427,7 @@ function update(dt) {
   }
 
   // Spawn & update calving icebergs
+  updateCalving(dt);
   for (const lane of state.level.icebergLanes) {
     lane.timer -= dt;
     if (lane.timer <= 0) {
@@ -414,10 +447,71 @@ function update(dt) {
 
   for (let i = state.icebergs.length - 1; i >= 0; i--) {
     const b = state.icebergs[i];
-    b.x += b.dir * b.speed * dt;
-    if (b.x < -50 || b.x > WIDTH + 50) {
+    if (b.type === "calving") {
+      const channel = state.level.channels[b.channelIndex];
+      b.x = Math.max(channel.x, Math.min(channel.x + channel.w - b.w, b.x + b.dir * b.speed * dt));
+    } else {
+      b.x += b.dir * b.speed * dt;
+    }
+    if (b.type !== "calving" && (b.x < -50 || b.x > WIDTH + 50)) {
       state.icebergs.splice(i, 1);
       continue;
+    }
+
+    function updateCalving(dt) {
+      const config = state.level.calving;
+      if (!config) return;
+
+      if (!state.calvingEvent) {
+        config.timer -= dt;
+        if (config.timer > 0) return;
+
+        const openChannels = state.level.channels
+          .map((channel, index) => index)
+          .filter((index) => !isChannelBlocked(index));
+        if (openChannels.length <= 1) {
+          config.timer = 1;
+          return;
+        }
+
+        const channelIndex = openChannels[Math.floor(Math.random() * openChannels.length)];
+        state.calvingEvent = {
+          phase: "warning",
+          channelIndex,
+          timer: config.warningDuration,
+        };
+        return;
+      }
+
+      const event = state.calvingEvent;
+      event.timer -= dt;
+      if (event.phase === "warning" && event.timer <= 0) {
+        const channel = state.level.channels[event.channelIndex];
+        const width = channel.w * 0.55;
+        state.icebergs.push({
+          type: "calving",
+          channelIndex: event.channelIndex,
+          x: channel.x + (channel.w - width) / 2,
+          y: channel.y - 7,
+          w: width,
+          h: channel.h + 14,
+          dir: 1,
+          speed: config.driftSpeed,
+        });
+        event.phase = "blocking";
+        event.timer = config.blockedDuration;
+      } else if (event.phase === "blocking" && event.timer <= 0) {
+        const icebergIndex = state.icebergs.findIndex(
+          (berg) => berg.type === "calving" && berg.channelIndex === event.channelIndex,
+        );
+        if (icebergIndex !== -1) {
+          const berg = state.icebergs[icebergIndex];
+          spawnParticles(berg.x + berg.w / 2, berg.y + berg.h / 2, PALETTE.iceLight, 18);
+          state.icebergs.splice(icebergIndex, 1);
+        }
+        state.calvingEvent = null;
+        config.timer = config.interval;
+      }
     }
 
     // Collision with player rig

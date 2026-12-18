@@ -9,3 +9,7 @@ A 2D pixel-art action game built with HTML5, CSS3, vanilla JavaScript, and Canva
 - **Mouse Click**: Select or activate a pump
 - **P**: Pause or resume
 - **R**: Restart level
+
+Level 4 introduces telegraphed calving events that temporarily block one water route.
+Use the other channels while the iceberg drifts, and realign pumps as their target
+angles slowly change.

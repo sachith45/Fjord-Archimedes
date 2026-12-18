@@ -13,7 +13,7 @@ export class Renderer {
     ctx.clearRect(0, 0, this.w, this.h);
 
     this.drawSkyAndMountains(state.time);
-    this.drawWater(state.time, state.level.channels);
+    this.drawWater(state.time, state.level.channels, state.calvingEvent);
     this.drawCisternPipes(state);
     this.drawPlatforms(state.level.platforms);
     this.drawCisterns(state.level.cisterns, state.time);
@@ -21,6 +21,7 @@ export class Renderer {
     this.drawParcels(state.parcels, state.time);
     this.drawLiftingParcels(state.liftingParcels);
     this.drawIcebergs(state.icebergs, state.time);
+    this.drawCalvingEvent(state.calvingEvent, state.level.channels, state.time);
     this.drawPlayer(state.player, state.time);
     this.drawParticles(state.particles);
     this.drawSnow(state.snow);
@@ -92,7 +93,7 @@ export class Renderer {
     ctx.fillRect(0, 52, this.w, 3);
   }
 
-  drawWater(time, channels) {
+  drawWater(time, channels, calvingEvent) {
     const ctx = this.ctx;
     // Main fjord water
     ctx.fillStyle = PALETTE.deepWater;
@@ -108,8 +109,10 @@ export class Renderer {
     }
 
     // Lower water channels
-    for (const ch of channels) {
-      ctx.fillStyle = PALETTE.channelWater;
+    for (let index = 0; index < channels.length; index++) {
+      const ch = channels[index];
+      const blocked = calvingEvent?.phase === "blocking" && calvingEvent.channelIndex === index;
+      ctx.fillStyle = blocked ? PALETTE.deepWater : PALETTE.channelWater;
       ctx.fillRect(ch.x, ch.y, ch.w, ch.h);
 
       // Channel borders
@@ -118,6 +121,14 @@ export class Renderer {
       ctx.fillRect(ch.x, ch.y + ch.h, ch.w, 2);
 
       // Animated current chevrons
+      if (blocked) {
+        ctx.fillStyle = PALETTE.danger;
+        ctx.font = "bold 7px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ROUTE BLOCKED", ch.x + ch.w / 2, ch.y + ch.h - 5);
+        continue;
+      }
+
       ctx.fillStyle = PALETTE.waterFoam;
       const speed = ch.dir * 26;
       for (let x = ch.x + 12; x < ch.x + ch.w - 12; x += 36) {
@@ -294,6 +305,30 @@ export class Renderer {
       if (Math.floor(time * 3) % 2 === 0) {
         ctx.fillStyle = PALETTE.danger;
         ctx.fillRect(x + Math.floor(w / 2) - 1, y + Math.floor(h / 2), 2, 2);
+      }
+
+      drawCalvingEvent(event, channels, time) {
+        if (!event || event.phase !== "warning") return;
+        const ch = channels[event.channelIndex];
+        if (!ch) return;
+
+        const ctx = this.ctx;
+        const centerX = ch.x + ch.w / 2;
+        const centerY = ch.y + ch.h / 2;
+        const flash = Math.floor(time * 8) % 2 === 0;
+        ctx.strokeStyle = flash ? PALETTE.snow : PALETTE.danger;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(centerX - 18, centerY - 5);
+        ctx.lineTo(centerX - 5, centerY + 2);
+        ctx.lineTo(centerX + 2, centerY - 6);
+        ctx.lineTo(centerX + 8, centerY + 5);
+        ctx.lineTo(centerX + 20, centerY - 2);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.warning;
+        ctx.font = "bold 7px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ICE CRACK - REROUTE", centerX, ch.y - 4);
       }
     }
   }
