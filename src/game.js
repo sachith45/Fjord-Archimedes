@@ -432,8 +432,12 @@ function update(dt) {
     lane.timer -= dt;
     if (lane.timer <= 0) {
       lane.timer = lane.interval + Math.random() * 1.5;
-      const w = 22 + Math.floor(Math.random() * 14);
-      const h = 14 + Math.floor(Math.random() * 6);
+      const w = lane.size === "large"
+        ? 46 + Math.floor(Math.random() * 14)
+        : 22 + Math.floor(Math.random() * 14);
+      const h = lane.size === "large"
+        ? 26 + Math.floor(Math.random() * 8)
+        : 14 + Math.floor(Math.random() * 6);
       state.icebergs.push({
         x: lane.dir > 0 ? -w : WIDTH,
         y: lane.y,

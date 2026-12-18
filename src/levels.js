@@ -111,9 +111,9 @@ export const LEVELS = [
       { x: 20, y: 242, w: 440, h: 18, dir: 1 },
     ],
     icebergLanes: [
-      { y: 102, dir: 1, speed: 48, interval: 3.5 },
-      { y: 178, dir: -1, speed: 54, interval: 3.8 },
-      { y: 207, dir: 1, speed: 42, interval: 4.2 },
+      { y: 102, dir: 1, speed: 48, interval: 3.5, size: "large" },
+      { y: 178, dir: -1, speed: 54, interval: 3.8, size: "large" },
+      { y: 207, dir: 1, speed: 42, interval: 4.2, size: "large" },
     ],
     calving: {
       initialDelay: 8,
