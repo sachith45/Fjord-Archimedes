@@ -233,6 +233,39 @@ const LEVEL_DATA = [
     hazards: "Dense iceberg waves and narrow floe passages.",
     unlocked: false,
   },
+  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
 ];
 
 const STORAGE_KEY = "fjord_archimedes_progress";
@@ -276,6 +309,39 @@ const MENU_ITEMS = [
   { label: "PLAY", action: () => { selectedLevelIndex = 0; setState(STATES.BRIEFING); } },
   { label: "LEVEL SELECT", action: () => setState(STATES.LEVEL_SELECT) },
   { label: "HOW TO PLAY", action: () => setState(STATES.HOW_TO_PLAY) },
+  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
 ];
 
 function pointInRect(px, py, r) {
@@ -396,6 +462,7 @@ const STATE_HANDLERS = {
       updatePumps(dt);
       updateParcels(dt);
       updateHazards(dt);
+      updateRechargeStations(dt);
       updateParticles(dt);
       updateFloatingTexts(dt);
       updateCamera(dt);
@@ -413,7 +480,40 @@ const STATE_HANDLERS = {
         { label: "RESUME", action: () => setState(STATES.PLAYING) },
         { label: "RESTART", action: () => { restartLevel(); setState(STATES.PLAYING); } },
         { label: "MENU", action: () => setState(STATES.TITLE) },
-      ];
+        {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 
       if (Input.wasPressed("KeyP")) {
         setState(STATES.PLAYING);
@@ -451,14 +551,80 @@ const STATE_HANDLERS = {
     label: "SECTOR COMPLETE",
     enter() {
       endScreenIndex = 0;
-      const lvl = LEVEL_DATA[selectedLevelIndex];
+      const lvl = LEVEL_DATA[selectedLevelIndex  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
       levelClearBatteryBonus = Math.round(getTotalPower() * 2);
       levelClearTotalScore = score + levelClearBatteryBonus;
       levelClearStars = levelClearTotalScore >= 450 ? 3 : levelClearTotalScore >= 250 ? 2 : 1;
 
       if (!progress.unlocked.includes(lvl.id)) progress.unlocked.push(lvl.id);
       if (selectedLevelIndex + 1 < LEVEL_DATA.length) {
-        const nextLvl = LEVEL_DATA[selectedLevelIndex + 1];
+        const nextLvl = LEVEL_DATA[selectedLevelIndex + 1  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
         nextLvl.unlocked = true;
         if (!progress.unlocked.includes(nextLvl.id)) progress.unlocked.push(nextLvl.id);
       }
@@ -472,7 +638,40 @@ const STATE_HANDLERS = {
         ...(hasNext ? [() => { selectedLevelIndex += 1; setState(STATES.BRIEFING); }] : []),
         () => { restartLevel(); setState(STATES.PLAYING); },
         () => setState(STATES.TITLE),
-      ];
+        {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 
       if (Input.anyPressed(CONFIG.keys.left)) endScreenIndex = (endScreenIndex + actions.length - 1) % actions.length;
       if (Input.anyPressed(CONFIG.keys.right)) endScreenIndex = (endScreenIndex + 1) % actions.length;
@@ -506,7 +705,40 @@ const STATE_HANDLERS = {
       const actions = [
         () => { restartLevel(); setState(STATES.PLAYING); },
         () => setState(STATES.TITLE),
-      ];
+        {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
       if (Input.anyPressed(CONFIG.keys.left) || Input.anyPressed(CONFIG.keys.right)) {
         endScreenIndex = (endScreenIndex + 1) % actions.length;
       }
@@ -675,7 +907,40 @@ function renderStateScreen() {
       "E / Q : Rotate Archimedes screw-pump CW / CCW",
       "MOUSE CLICK : Select or activate a screw-pump",
       "P / R : Pause or Restart Sector",
-    ];
+      {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     ctx.fillStyle = CONFIG.palette.snow;
     ctx.font = "15px monospace";
     lines.forEach((line, idx) => ctx.fillText(line, width / 2, 200 + idx * 34));
@@ -687,7 +952,40 @@ function renderStateScreen() {
   }
 
   if (currentState === STATES.BRIEFING) {
-    const lvl = LEVEL_DATA[selectedLevelIndex];
+    const lvl = LEVEL_DATA[selectedLevelIndex  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     ctx.fillStyle = "rgba(6, 16, 31, 0.88)";
     ctx.fillRect(120, 90, width - 240, 380);
     ctx.strokeStyle = CONFIG.palette.iceLight;
@@ -728,7 +1026,40 @@ function renderStateScreen() {
 
 function renderHUD() {
   const { width } = CONFIG.resolution;
-  const lvl = LEVEL_DATA[selectedLevelIndex];
+  const lvl = LEVEL_DATA[selectedLevelIndex  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   const totalReq = cisterns.reduce((acc, c) => acc + c.required, 0);
   const fullCisterns = cisterns.filter((c) => c.filled >= c.required).length;
   const selPump = getSelectedPump();
@@ -823,6 +1154,7 @@ function renderHUD() {
     const sy = shakeTimer > 0 ? (Math.random() - 0.5) * shakeIntensity * 2 : 0;
     ctx.translate(Math.round(-camX + sx), Math.round(-camY + sy));
     renderHazards();
+    renderRechargeStations();
     renderCisternsAndParcels();
     renderPumps();
     renderPlayerRig();
@@ -847,7 +1179,40 @@ function renderHUD() {
     ctx.font = "bold 36px monospace";
     ctx.fillText("PAUSED", width / 2, 175);
 
-    const pauseLabels = ["RESUME (P)", "RESTART (R)", "MENU (ESC)"];
+    const pauseLabels = ["RESUME (P)", "RESTART (R)", "MENU (ESC)"  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     pauseLabels.forEach((lbl, i) => {
       drawButton(360, 225 + i * 56, 240, 42, lbl, pauseMenuIndex === i);
     });
@@ -885,7 +1250,40 @@ function renderHUD() {
     ctx.fillText(`TOTAL SCORE: ${levelClearTotalScore}`, width / 2, 330);
 
     const hasNext = selectedLevelIndex + 1 < LEVEL_DATA.length;
-    const labels = [...(hasNext ? ["NEXT"] : []), "RETRY", "MENU"];
+    const labels = [...(hasNext ? ["NEXT"] : []), "RETRY", "MENU"  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     const btnW = 150;
     const gap = 20;
     const startX = (width - (labels.length * btnW + (labels.length - 1) * gap)) / 2;
@@ -911,13 +1309,79 @@ function renderHUD() {
     ctx.font = "15px monospace";
     ctx.fillText(gameOverReason, width / 2, 245);
 
-    const labels = ["RETRY (R)", "MENU"];
+    const labels = ["RETRY (R)", "MENU"  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     labels.forEach((lbl, i) => {
       drawButton(300 + i * 190, 360, 170, 44, lbl, endScreenIndex === i);
     });
     return;
   }
-  const handler = STATE_HANDLERS[currentState];
+  const handler = STATE_HANDLERS[currentState  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
   ctx.fillRect(180, 170, width - 360, 200);
   ctx.strokeStyle = CONFIG.palette.iceLight;
@@ -976,11 +1440,110 @@ function createSpriteFromGrid(grid, colorMap) {
   octx.imageSmoothingEnabled = false;
 
   for (let y = 0; y < h; y++) {
-    const row = grid[y];
+    const row = grid[y  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     for (let x = 0; x < w; x++) {
-      const ch = row[x];
+      const ch = row[x  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
       if (ch === "." || !colorMap[ch]) continue;
-      octx.fillStyle = colorMap[ch];
+      octx.fillStyle = colorMap[ch  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
       octx.fillRect(x, y, 1, 1);
     }
   }
@@ -1207,7 +1770,40 @@ function renderSpriteDebugOverlay() {
     ["cistern", SPRITES.cistern],
     ["rechargeStation", SPRITES.rechargeStation],
     ["mountain", SPRITES.mountain],
-  ];
+    {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 
   const cols = 5;
   const startX = 100;
@@ -1307,9 +1903,75 @@ function renderBackdrop(backdrop = DEFAULT_BACKDROP, parallaxX = 0) {
   // Subtle aurora
   for (let x = 0; x < width; x += 8) {
     const wave = Math.sin(x * 0.018 + backdropTime * 0.85) * 10;
-    ctx.fillStyle = backdrop.auroraColors[0];
+    ctx.fillStyle = backdrop.auroraColors[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     ctx.fillRect(x, Math.round(38 + wave), 8, 20);
-    ctx.fillStyle = backdrop.auroraColors[1];
+    ctx.fillStyle = backdrop.auroraColors[1  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     ctx.fillRect(x, Math.round(46 + wave), 8, 10);
   }
 
@@ -1406,7 +2068,40 @@ function initPlayerRig() {
   playerRig.y = 440;
   playerRig.vx = 0;
   playerRig.vy = 0;
-  playerRig.wake = [];
+  playerRig.wake = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   playerRig.battery1 = 100;
   playerRig.battery2 = 100;
   playerRig.dashTimer = 0;
@@ -1554,7 +2249,40 @@ function updatePlayerRig(dt) {
   }
 
   for (let i = playerRig.wake.length - 1; i >= 0; i--) {
-    const w = playerRig.wake[i];
+    const w = playerRig.wake[i  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     w.life -= dt;
     w.size += dt * 10;
     if (w.life <= 0) playerRig.wake.splice(i, 1);
@@ -1594,7 +2322,40 @@ function createPump({ id, x, y, tiltAngle = 0, direction = 1, active = true }) {
   };
 }
 
-let pumps = [];
+let pumps = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 let selectedPumpId = null;
 
 const LEVELS = [
@@ -1624,6 +2385,39 @@ const LEVELS = [
     icebergs: [],
     hasTutorial: false,
   },
+  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
 ];
 
 let tutorialStep = 0;
@@ -1632,10 +2426,76 @@ const TUTORIAL_PROMPTS = [
   "Collect water",
   "Press E to rotate the pump",
   "Watch your battery — deliver to the cistern!",
+  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
 ];
 
 function updateTutorial() {
-  const lvl = LEVELS[selectedLevelIndex];
+  const lvl = LEVELS[selectedLevelIndex  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   if (!lvl || !lvl.hasTutorial) return;
 
   if (tutorialStep === 0 && Math.hypot(playerRig.vx, playerRig.vy) > 20) {
@@ -1648,7 +2508,40 @@ function updateTutorial() {
 }
 
 function renderTutorialBanner() {
-  const lvl = LEVELS[selectedLevelIndex];
+  const lvl = LEVELS[selectedLevelIndex  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   if (!lvl || !lvl.hasTutorial || tutorialStep >= TUTORIAL_PROMPTS.length) return;
 
   const { width } = CONFIG.resolution;
@@ -1665,8 +2558,72 @@ function renderTutorialBanner() {
   ctx.fillText(text, width / 2, 85);
 }
 
-function initPumps() {
+let rechargeStations = [];
+
+function initRechargeStations() {
   const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  rechargeStations = lvl.rechargeStations || [];
+}
+
+function updateRechargeStations(dt) {
+  for (const rs of rechargeStations) {
+    if (Math.hypot(playerRig.x - rs.x, playerRig.y - rs.y) <= 44) {
+      playerRig.battery1 = Math.min(100, playerRig.battery1 + 28 * dt);
+      playerRig.battery2 = Math.min(100, playerRig.battery2 + 28 * dt);
+    }
+  }
+}
+
+function renderRechargeStations() {
+  for (const rs of rechargeStations) {
+    const docked = Math.hypot(playerRig.x - rs.x, playerRig.y - rs.y) <= 44;
+    drawSprite(ctx, SPRITES.rechargeStation, rs.x, rs.y, {
+      scale: 3.2,
+      glow: docked ? CONFIG.palette.pumpGlow : CONFIG.palette.dashGlow,
+      glowBlur: docked ? 14 : 6,
+    });
+    ctx.textAlign = "center";
+    ctx.fillStyle = docked ? CONFIG.palette.pumpGlow : CONFIG.palette.snow;
+    ctx.font = "bold 10px monospace";
+    ctx.fillText(docked ? "CHARGING..." : "RECHARGE", rs.x, rs.y - 22);
+  }
+}
+
+function initPumps() {
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   pumps = lvl.pumps.map((p) => createPump(p));
   selectedPumpId = pumps[0]?.id ?? null;
 }
@@ -1681,6 +2638,16 @@ function updatePump(pump, dt) {
 }
 
 function updatePumps(dt) {
+  if (Input.wasPressed("Tab")) {
+    const idx = pumps.findIndex((p) => p.id === selectedPumpId);
+    if (pumps.length > 0) selectedPumpId = pumps[(idx + 1) % pumps.length].id;
+  }
+  for (let i = 0; i < pumps.length && i < 9; i++) {
+    if (Input.wasPressed(`Digit${i + 1}`)) {
+      selectedPumpId = pumps[i].id;
+    }
+  }
+
   if (Input.anyPressed(CONFIG.keys.rotateCW)) {
     const p = getSelectedPump();
     if (p) {
@@ -1775,8 +2742,74 @@ const PARCEL_STATES = {
   SPILLED: "SPILLED",
 };
 
-let cisterns = [];
-let parcels = [];
+let cisterns = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
+let parcels = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 let score = 0;
 let deliveries = 0;
 let consecutiveDeliveries = 0;
@@ -1789,6 +2822,7 @@ function restartLevel() {
   initPumps();
   initCisternsAndParcels();
   initIcebergsAndZones();
+  initRechargeStations();
 }
 
 function normalizeAngle(a) {
@@ -1803,7 +2837,40 @@ function isPumpAligned(pump) {
 }
 
 function initCisternsAndParcels() {
-  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   deliveries = 0;
   consecutiveDeliveries = 0;
   levelComplete = false;
@@ -1825,7 +2892,40 @@ function createParcel(x, y) {
 }
 
 function updateParcels(dt) {
-  const ch = DEFAULT_BACKDROP.channels[0];
+  const ch = DEFAULT_BACKDROP.channels[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   const carryingAny = parcels.some((p) => p.state === PARCEL_STATES.CARRIED);
 
   for (const p of parcels) {
@@ -1989,15 +3089,147 @@ function createIceberg({ x, y, variant = "small", pattern = "horizontal", speed 
   };
 }
 
-let icebergs = [];
-let dangerZones = [];
+let icebergs = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
+let dangerZones = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 let shakeTimer = 0;
 let shakeIntensity = 0;
 
 function initIcebergsAndZones() {
-  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   icebergs = (lvl.icebergs || []).map((b) => createIceberg(b));
-  dangerZones = lvl.dangerZones || [];
+  dangerZones = lvl.dangerZones || [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   shakeTimer = 0;
   shakeIntensity = 0;
 }
@@ -2024,7 +3256,40 @@ function drawIceberg(berg) {
 }
 
 function checkIcebergCollision(rig, berg) {
-  const rigSprite = SPRITES.rig[0];
+  const rigSprite = SPRITES.rig[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
   const rigW = rigSprite.width * 3;
   const rigH = rigSprite.height * 3;
 
@@ -2065,7 +3330,40 @@ function checkIcebergCollision(rig, berg) {
 
 function updateHazards(dt) {
   if (shakeTimer > 0) shakeTimer -= dt;
-  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 
   // Dangerous water zones
   for (const dz of dangerZones) {
@@ -2128,7 +3426,40 @@ const particlePool = Array.from({ length: PARTICLE_POOL_SIZE }, () => ({
 
 function spawnParticle(x, y, vx, vy, life, size, color, gravity = 0) {
   for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
-    const p = particlePool[i];
+    const p = particlePool[i  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     if (!p.active) {
       p.active = true;
       p.x = x;
@@ -2163,7 +3494,40 @@ function emitParticleBurst(type, x, y, count = 12) {
 
 function updateParticles(dt) {
   for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
-    const p = particlePool[i];
+    const p = particlePool[i  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     if (!p.active) continue;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -2175,7 +3539,40 @@ function updateParticles(dt) {
 
 function renderParticles() {
   for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
-    const p = particlePool[i];
+    const p = particlePool[i  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     if (!p.active) continue;
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -2184,14 +3581,80 @@ function renderParticles() {
   ctx.globalAlpha = 1;
 }
 
-const floatingTexts = [];
+const floatingTexts = [  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
 function spawnFloatingText(x, y, text, color = CONFIG.palette.pumpGlow) {
   floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
 }
 
 function updateFloatingTexts(dt) {
   for (let i = floatingTexts.length - 1; i >= 0; i--) {
-    const ft = floatingTexts[i];
+    const ft = floatingTexts[i  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    floe: { x: 480, y: 455 },
+    pumps: [
+      { id: "p1", x: 140, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true, cisternId: "c1" },
+      { id: "p2", x: 370, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true, cisternId: "c2" },
+      { id: "p3", x: 590, y: 310, tiltAngle: Math.PI, direction: 1, active: true, cisternId: "c3" },
+      { id: "p4", x: 820, y: 310, tiltAngle: Math.PI / 2, direction: -1, active: true, cisternId: "c4" },
+    ],
+    cisterns: [
+      { id: "c1", x: 140, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 370, y: 195, required: 2, filled: 0 },
+      { id: "c3", x: 590, y: 195, required: 2, filled: 0 },
+      { id: "c4", x: 820, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [
+      { x: 140, y: 455 },
+      { x: 380, y: 455 },
+      { x: 580, y: 455 },
+      { x: 820, y: 455 },
+    ],
+    rechargeStations: [
+      { id: "rs1", x: 255, y: 455 },
+      { id: "rs2", x: 705, y: 455 },
+    ],
+    icebergs: [
+      { x: 260, y: 375, variant: "small", pattern: "horizontal", speed: 65, range: 110, dir: 1 },
+      { x: 700, y: 375, variant: "large", pattern: "horizontal", speed: 55, range: 120, dir: -1 },
+    ],
+    loseOnHit: false,
+    hasTutorial: false,
+  },
+];
     ft.y -= 28 * dt;
     ft.life -= dt;
     if (ft.life <= 0) floatingTexts.splice(i, 1);
