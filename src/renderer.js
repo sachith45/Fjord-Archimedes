@@ -1,5 +1,10 @@
 import { PALETTE } from "./palette.js";
 
+function pumpIsAligned(pump, tolerance) {
+  const difference = ((pump.angle - pump.targetAngle + 6) % 4) - 2;
+  return Math.abs(difference) <= tolerance;
+}
+
 export class Renderer {
   constructor(ctx, width, height) {
     this.ctx = ctx;
@@ -164,7 +169,7 @@ export class Renderer {
     for (const pump of state.level.pumps) {
       const cistern = state.level.cisterns.find((c) => c.id === pump.cisternId);
       if (!cistern) continue;
-      const aligned = pump.angle === pump.targetAngle;
+      const aligned = pumpIsAligned(pump, state.level.pumpAlignmentTolerance ?? 0);
 
       ctx.strokeStyle = aligned ? PALETTE.iceLight : PALETTE.iceShadow;
       ctx.lineWidth = 3;
@@ -216,7 +221,7 @@ export class Renderer {
     const ctx = this.ctx;
     for (const pump of state.level.pumps) {
       const isSelected = state.selectedPumpId === pump.id;
-      const aligned = pump.angle === pump.targetAngle;
+      const aligned = pumpIsAligned(pump, state.level.pumpAlignmentTolerance ?? 0);
 
       // Selection reticle
       if (isSelected) {
@@ -307,30 +312,31 @@ export class Renderer {
         ctx.fillRect(x + Math.floor(w / 2) - 1, y + Math.floor(h / 2), 2, 2);
       }
 
-      drawCalvingEvent(event, channels, time) {
-        if (!event || event.phase !== "warning") return;
-        const ch = channels[event.channelIndex];
-        if (!ch) return;
-
-        const ctx = this.ctx;
-        const centerX = ch.x + ch.w / 2;
-        const centerY = ch.y + ch.h / 2;
-        const flash = Math.floor(time * 8) % 2 === 0;
-        ctx.strokeStyle = flash ? PALETTE.snow : PALETTE.danger;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(centerX - 18, centerY - 5);
-        ctx.lineTo(centerX - 5, centerY + 2);
-        ctx.lineTo(centerX + 2, centerY - 6);
-        ctx.lineTo(centerX + 8, centerY + 5);
-        ctx.lineTo(centerX + 20, centerY - 2);
-        ctx.stroke();
-        ctx.fillStyle = PALETTE.warning;
-        ctx.font = "bold 7px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText("ICE CRACK - REROUTE", centerX, ch.y - 4);
-      }
     }
+  }
+
+  drawCalvingEvent(event, channels, time) {
+    if (!event || event.phase !== "warning") return;
+    const ch = channels[event.channelIndex];
+    if (!ch) return;
+
+    const ctx = this.ctx;
+    const centerX = ch.x + ch.w / 2;
+    const centerY = ch.y + ch.h / 2;
+    const flash = Math.floor(time * 8) % 2 === 0;
+    ctx.strokeStyle = flash ? PALETTE.snow : PALETTE.danger;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(centerX - 18, centerY - 5);
+    ctx.lineTo(centerX - 5, centerY + 2);
+    ctx.lineTo(centerX + 2, centerY - 6);
+    ctx.lineTo(centerX + 8, centerY + 5);
+    ctx.lineTo(centerX + 20, centerY - 2);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.warning;
+    ctx.font = "bold 7px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("ICE CRACK - REROUTE", centerX, ch.y - 4);
   }
 
   drawPlayer(player, time) {

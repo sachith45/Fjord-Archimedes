@@ -458,62 +458,6 @@ function update(dt) {
       continue;
     }
 
-    function updateCalving(dt) {
-      const config = state.level.calving;
-      if (!config) return;
-
-      if (!state.calvingEvent) {
-        config.timer -= dt;
-        if (config.timer > 0) return;
-
-        const openChannels = state.level.channels
-          .map((channel, index) => index)
-          .filter((index) => !isChannelBlocked(index));
-        if (openChannels.length <= 1) {
-          config.timer = 1;
-          return;
-        }
-
-        const channelIndex = openChannels[Math.floor(Math.random() * openChannels.length)];
-        state.calvingEvent = {
-          phase: "warning",
-          channelIndex,
-          timer: config.warningDuration,
-        };
-        return;
-      }
-
-      const event = state.calvingEvent;
-      event.timer -= dt;
-      if (event.phase === "warning" && event.timer <= 0) {
-        const channel = state.level.channels[event.channelIndex];
-        const width = channel.w * 0.55;
-        state.icebergs.push({
-          type: "calving",
-          channelIndex: event.channelIndex,
-          x: channel.x + (channel.w - width) / 2,
-          y: channel.y - 7,
-          w: width,
-          h: channel.h + 14,
-          dir: 1,
-          speed: config.driftSpeed,
-        });
-        event.phase = "blocking";
-        event.timer = config.blockedDuration;
-      } else if (event.phase === "blocking" && event.timer <= 0) {
-        const icebergIndex = state.icebergs.findIndex(
-          (berg) => berg.type === "calving" && berg.channelIndex === event.channelIndex,
-        );
-        if (icebergIndex !== -1) {
-          const berg = state.icebergs[icebergIndex];
-          spawnParticles(berg.x + berg.w / 2, berg.y + berg.h / 2, PALETTE.iceLight, 18);
-          state.icebergs.splice(icebergIndex, 1);
-        }
-        state.calvingEvent = null;
-        config.timer = config.interval;
-      }
-    }
-
     // Collision with player rig
     if (
       p.invulnTimer <= 0 &&
@@ -541,6 +485,62 @@ function update(dt) {
     pt.y += pt.vy * dt;
     pt.life -= dt;
     if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+}
+
+function updateCalving(dt) {
+  const config = state.level.calving;
+  if (!config) return;
+
+  if (!state.calvingEvent) {
+    config.timer -= dt;
+    if (config.timer > 0) return;
+
+    const openChannels = state.level.channels
+      .map((channel, index) => index)
+      .filter((index) => !isChannelBlocked(index));
+    if (openChannels.length <= 1) {
+      config.timer = 1;
+      return;
+    }
+
+    const channelIndex = openChannels[Math.floor(Math.random() * openChannels.length)];
+    state.calvingEvent = {
+      phase: "warning",
+      channelIndex,
+      timer: config.warningDuration,
+    };
+    return;
+  }
+
+  const event = state.calvingEvent;
+  event.timer -= dt;
+  if (event.phase === "warning" && event.timer <= 0) {
+    const channel = state.level.channels[event.channelIndex];
+    const width = channel.w * 0.55;
+    state.icebergs.push({
+      type: "calving",
+      channelIndex: event.channelIndex,
+      x: channel.x + (channel.w - width) / 2,
+      y: channel.y - 7,
+      w: width,
+      h: channel.h + 14,
+      dir: 1,
+      speed: config.driftSpeed,
+    });
+    event.phase = "blocking";
+    event.timer = config.blockedDuration;
+  } else if (event.phase === "blocking" && event.timer <= 0) {
+    const icebergIndex = state.icebergs.findIndex(
+      (berg) => berg.type === "calving" && berg.channelIndex === event.channelIndex,
+    );
+    if (icebergIndex !== -1) {
+      const berg = state.icebergs[icebergIndex];
+      spawnParticles(berg.x + berg.w / 2, berg.y + berg.h / 2, PALETTE.iceLight, 18);
+      state.icebergs.splice(icebergIndex, 1);
+    }
+    state.calvingEvent = null;
+    config.timer = config.interval;
   }
 }
 
