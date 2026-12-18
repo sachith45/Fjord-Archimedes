@@ -670,31 +670,37 @@ function renderHUD() {
     );
   }
 
-  // Right: Two Battery Meters (wired to placeholder values), Dash Availability, Pause/Restart Buttons
-  const dashBat = playerRig.dashBattery ?? 100;
-  const pumpBat = playerRig.pumpBattery ?? 100;
-  const dashReady = dashBat >= CONFIG.battery.dashCost;
+  // Right: Two Independent Battery Meters, Dash Availability, Pause/Restart Buttons
+  const bat1 = playerRig.battery1;
+  const bat2 = playerRig.battery2;
+  const dashReady = getTotalPower() >= CONFIG.battery.dashCost;
 
   ctx.textAlign = "right";
-  ctx.fillStyle = CONFIG.palette.dashGlow;
+  ctx.fillStyle = getBatteryColor(bat1);
   ctx.font = "bold 11px monospace";
-  ctx.fillText("DASH", 675, 17);
+  ctx.fillText("BAT 1", 675, 17);
   ctx.fillStyle = CONFIG.palette.navy;
   ctx.fillRect(680, 8, 72, 11);
-  ctx.fillStyle = dashReady ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
-  ctx.fillRect(681, 9, Math.round(70 * (dashBat / 100)), 9);
+  ctx.fillStyle = getBatteryColor(bat1);
+  ctx.fillRect(681, 9, Math.round(70 * (bat1 / 100)), 9);
 
-  ctx.fillStyle = CONFIG.palette.pumpGlow;
-  ctx.fillText("PUMP", 675, 36);
+  ctx.fillStyle = getBatteryColor(bat2);
+  ctx.fillText("BAT 2", 675, 36);
   ctx.fillStyle = CONFIG.palette.navy;
   ctx.fillRect(680, 27, 72, 11);
-  ctx.fillStyle = pumpBat > 20 ? CONFIG.palette.pumpGlow : CONFIG.palette.danger;
-  ctx.fillRect(681, 28, Math.round(70 * (pumpBat / 100)), 9);
+  ctx.fillStyle = getBatteryColor(bat2);
+  ctx.fillRect(681, 28, Math.round(70 * (bat2 / 100)), 9);
 
   ctx.textAlign = "left";
-  ctx.fillStyle = dashReady ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
-  ctx.font = "bold 10px monospace";
-  ctx.fillText(dashReady ? "DASH RDY" : "LOW", 758, 17);
+  if (playerRig.lowPowerFlash > 0 && Math.floor(backdropTime * 12) % 2 === 0) {
+    ctx.fillStyle = CONFIG.palette.danger;
+    ctx.font = "bold 10px monospace";
+    ctx.fillText("LOW POWER!", 756, 17);
+  } else {
+    ctx.fillStyle = dashReady ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
+    ctx.font = "bold 10px monospace";
+    ctx.fillText(dashReady ? "DASH RDY" : "NO DASH", 756, 17);
+  }
 
   // Clickable Pause & Restart buttons
   const pauseBtn = { x: 816, y: 12, w: 62, h: 24 };
@@ -1219,6 +1225,11 @@ const playerRig = {
   flipX: false,
   wakeTimer: 0,
   wake: [],
+  battery1: 100,
+  battery2: 100,
+  dashTimer: 0,
+  dashCooldown: 0,
+  lowPowerFlash: 0,
 };
 
 function initPlayerRig() {
@@ -1227,6 +1238,33 @@ function initPlayerRig() {
   playerRig.vx = 0;
   playerRig.vy = 0;
   playerRig.wake = [];
+  playerRig.battery1 = 100;
+  playerRig.battery2 = 100;
+  playerRig.dashTimer = 0;
+  playerRig.dashCooldown = 0;
+  playerRig.lowPowerFlash = 0;
+}
+
+function getTotalPower() {
+  return playerRig.battery1 + playerRig.battery2;
+}
+
+function drainPower(amount) {
+  if (getTotalPower() < amount) return false;
+  if (playerRig.battery1 >= amount) {
+    playerRig.battery1 -= amount;
+  } else {
+    const rem = amount - playerRig.battery1;
+    playerRig.battery1 = 0;
+    playerRig.battery2 = Math.max(0, playerRig.battery2 - rem);
+  }
+  return true;
+}
+
+function getBatteryColor(val) {
+  if (val > 50) return CONFIG.palette.pumpGlow;
+  if (val > 20) return CONFIG.palette.warning;
+  return CONFIG.palette.danger;
 }
 
 function isInsideChannels(x, y, r, channels) {
@@ -1269,9 +1307,30 @@ function updatePlayerRig(dt) {
 
   if (ix !== 0) playerRig.flipX = ix < 0;
 
+  if (playerRig.dashTimer > 0) playerRig.dashTimer -= dt;
+  if (playerRig.dashCooldown > 0) playerRig.dashCooldown -= dt;
+  if (playerRig.lowPowerFlash > 0) playerRig.lowPowerFlash -= dt;
+
+  // Shift Dash
+  if (Input.anyPressed(CONFIG.keys.dash) && playerRig.dashCooldown <= 0) {
+    if (drainPower(CONFIG.battery.dashCost)) {
+      playerRig.dashTimer = 0.2;
+      playerRig.dashCooldown = 0.35;
+    } else {
+      playerRig.lowPowerFlash = 0.8;
+    }
+  }
+
+  // Movement drains a trickle
+  if (ix !== 0 || iy !== 0) {
+    drainPower(4.5 * dt);
+  }
+
   // Acceleration
-  playerRig.vx += ix * playerRig.accel * dt;
-  playerRig.vy += iy * playerRig.accel * dt;
+  const activeMaxSpeed = playerRig.dashTimer > 0 ? 420 : playerRig.maxSpeed;
+  const activeAccel = playerRig.dashTimer > 0 ? 2200 : playerRig.accel;
+  playerRig.vx += ix * activeAccel * dt;
+  playerRig.vy += iy * activeAccel * dt;
 
   // Exponential water drag when no input on axis
   const damping = Math.exp(-playerRig.drag * dt);
@@ -1280,8 +1339,8 @@ function updatePlayerRig(dt) {
 
   // Speed cap
   const speed = Math.hypot(playerRig.vx, playerRig.vy);
-  if (speed > playerRig.maxSpeed) {
-    const scale = playerRig.maxSpeed / speed;
+  if (speed > activeMaxSpeed) {
+    const scale = activeMaxSpeed / speed;
     playerRig.vx *= scale;
     playerRig.vy *= scale;
   }
@@ -1415,6 +1474,13 @@ function updatePumps(dt) {
 
   for (const p of pumps) {
     updatePump(p, dt);
+    if (p.active) {
+      drainPower(3.2 * dt);
+    }
+  }
+
+  if (getTotalPower() <= 0) {
+    setState(STATES.GAME_OVER);
   }
 }
 
