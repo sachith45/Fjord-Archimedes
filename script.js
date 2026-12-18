@@ -332,6 +332,7 @@ const STATE_HANDLERS = {
     enter() {
       initPlayerRig();
       initPumps();
+      initCisternsAndParcels();
     },
     exit() {},
     update(dt) {
@@ -349,6 +350,7 @@ const STATE_HANDLERS = {
       }
       updatePlayerRig(dt);
       updatePumps(dt);
+      updateParcels(dt);
     },
   },
   [STATES.PAUSED]: {
@@ -582,6 +584,7 @@ function renderStateScreen() {
   }
 
   if (currentState === STATES.PLAYING) {
+    renderCisternsAndParcels();
     renderPumps();
     renderPlayerRig();
     return;
@@ -1305,5 +1308,154 @@ function drawPump(pump, isSelected) {
 function renderPumps() {
   for (const p of pumps) {
     drawPump(p, p.id === selectedPumpId);
+  }
+}
+
+// --- Water Parcels & Cisterns ---
+const PARCEL_STATES = {
+  IN_CHANNEL: "IN_CHANNEL",
+  CARRIED: "CARRIED",
+  IN_PUMP: "IN_PUMP",
+  DELIVERED: "DELIVERED",
+  SPILLED: "SPILLED",
+};
+
+let cisterns = [];
+let parcels = [];
+
+function normalizeAngle(a) {
+  let res = a % (Math.PI * 2);
+  if (res > Math.PI) res -= Math.PI * 2;
+  if (res < -Math.PI) res += Math.PI * 2;
+  return res;
+}
+
+function isPumpAligned(pump) {
+  return pump.active && pump.direction === 1 && Math.abs(normalizeAngle(pump.tiltAngle)) <= 0.35;
+}
+
+function initCisternsAndParcels() {
+  cisterns = [
+    { id: "c1", x: 280, y: 195, required: 2, filled: 0 },
+    { id: "c2", x: 480, y: 195, required: 2, filled: 0 },
+    { id: "c3", x: 680, y: 195, required: 2, filled: 0 },
+  ];
+  parcels = [
+    createParcel(180, 455),
+    createParcel(380, 455),
+    createParcel(580, 455),
+    createParcel(780, 455),
+  ];
+}
+
+function createParcel(x, y) {
+  return {
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    state: PARCEL_STATES.IN_CHANNEL,
+    pumpId: null,
+    progress: 0,
+  };
+}
+
+function updateParcels(dt) {
+  const ch = DEFAULT_BACKDROP.channels[0];
+  const carryingAny = parcels.some((p) => p.state === PARCEL_STATES.CARRIED);
+
+  for (const p of parcels) {
+    if (p.state === PARCEL_STATES.IN_CHANNEL) {
+      p.x += ch.speed * ch.dir * 0.45 * dt;
+      if (p.x > ch.x + ch.w - 20) p.x = ch.x + 20;
+      if (p.x < ch.x + 20) p.x = ch.x + ch.w - 20;
+
+      if (!carryingAny && Math.hypot(p.x - playerRig.x, p.y - playerRig.y) <= 30) {
+        p.state = PARCEL_STATES.CARRIED;
+      }
+    } else if (p.state === PARCEL_STATES.CARRIED) {
+      p.x = playerRig.x;
+      p.y = playerRig.y - 24;
+
+      // Check entry into any pump
+      for (const pump of pumps) {
+        if (Math.hypot(p.x - pump.x, p.y - pump.y) <= 52) {
+          p.state = PARCEL_STATES.IN_PUMP;
+          p.pumpId = pump.id;
+          p.progress = 0;
+          break;
+        }
+      }
+    } else if (p.state === PARCEL_STATES.IN_PUMP) {
+      const pump = pumps.find((pm) => pm.id === p.pumpId);
+      if (!pump || !isPumpAligned(pump)) {
+        // Failed alignment: spill parcel back toward channel
+        p.state = PARCEL_STATES.SPILLED;
+        p.vx = (Math.random() - 0.5) * 90;
+        p.vy = 110;
+        continue;
+      }
+
+      p.progress += dt * 0.85;
+      const startY = pump.y + 22;
+      const endY = pump.y - 75;
+      p.y = startY + (endY - startY) * p.progress;
+      p.x = pump.x + Math.sin(p.progress * Math.PI * 4) * 8;
+
+      if (p.progress >= 1) {
+        p.state = PARCEL_STATES.DELIVERED;
+        const cistern = cisterns.find((c) => Math.abs(c.x - pump.x) < 40);
+        if (cistern && cistern.filled < cistern.required) {
+          cistern.filled += 1;
+        }
+        // Respawn a new parcel in channel if more are needed
+        if (cisterns.some((c) => c.filled < c.required)) {
+          parcels.push(createParcel(ch.x + 40 + Math.random() * (ch.w - 80), ch.y + ch.h / 2));
+        }
+      }
+    } else if (p.state === PARCEL_STATES.SPILLED) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 180 * dt;
+      if (p.y >= ch.y + ch.h / 2) {
+        p.y = ch.y + ch.h / 2;
+        p.vx = 0;
+        p.vy = 0;
+        p.state = PARCEL_STATES.IN_CHANNEL;
+      }
+    }
+  }
+
+  // Check level clear
+  if (cisterns.length > 0 && cisterns.every((c) => c.filled >= c.required)) {
+    setState(STATES.LEVEL_CLEAR);
+  }
+}
+
+function renderCisternsAndParcels() {
+  // Cisterns
+  for (const c of cisterns) {
+    drawSprite(ctx, SPRITES.cistern, c.x, c.y, {
+      scale: 3.5,
+      glow: c.filled >= c.required ? CONFIG.palette.pumpGlow : CONFIG.palette.iceLight,
+      glowBlur: 8,
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = c.filled >= c.required ? CONFIG.palette.pumpGlow : CONFIG.palette.snow;
+    ctx.font = "bold 13px monospace";
+    ctx.fillText(`${c.filled}/${c.required}`, c.x, c.y - 24);
+  }
+
+  // Parcels
+  for (const p of parcels) {
+    if (p.state === PARCEL_STATES.DELIVERED) continue;
+    const glow =
+      p.state === PARCEL_STATES.SPILLED
+        ? CONFIG.palette.danger
+        : p.state === PARCEL_STATES.IN_PUMP
+          ? CONFIG.palette.pumpGlow
+          : CONFIG.palette.iceLight;
+    drawSprite(ctx, SPRITES.parcel, p.x, p.y, { scale: 2.5, glow, glowBlur: 6 });
   }
 }
