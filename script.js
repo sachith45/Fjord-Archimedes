@@ -307,17 +307,14 @@ function setState(nextState) {
 }
 
 function update(dt) {
-  void dt;
+  updateBackdrop(dt);
   STATE_HANDLERS[currentState]?.update?.(dt);
 }
 
 function render() {
-  const { width, height } = CONFIG.resolution;
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  skyGrad.addColorStop(0, CONFIG.palette.navy);
-  skyGrad.addColorStop(1, CONFIG.palette.waterFoam);
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, width, height);
+  const { width } = CONFIG.resolution;
+  const parallaxX = (Input.mouse.x - width / 2) * 0.08;
+  renderBackdrop(DEFAULT_BACKDROP, parallaxX);
 
   const handler = STATE_HANDLERS[currentState];
   ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
@@ -627,4 +624,155 @@ function renderSpriteDebugOverlay() {
     ctx.font = "12px monospace";
     ctx.fillText(`${name} (${sprite.width}x${sprite.height})`, cx, cy + 44);
   });
+}
+
+// --- Data-Driven Icy Backdrop ---
+const DEFAULT_BACKDROP = {
+  skyTop: CONFIG.palette.abyss,
+  skyMid: CONFIG.palette.navy,
+  skyBottom: CONFIG.palette.deepWater,
+  auroraColors: ["rgba(72, 181, 214, 0.14)", "rgba(125, 255, 179, 0.08)"],
+  mountainLayers: [
+    {
+      parallax: 0.15,
+      baseY: 165,
+      color: CONFIG.palette.mountainDark,
+      snowColor: CONFIG.palette.mountainSnow,
+      peaks: [
+        { x: 90, w: 220, h: 95 },
+        { x: 310, w: 260, h: 115 },
+        { x: 560, w: 240, h: 100 },
+        { x: 820, w: 260, h: 110 },
+      ],
+    },
+    {
+      parallax: 0.35,
+      baseY: 178,
+      color: CONFIG.palette.mountainMid,
+      snowColor: CONFIG.palette.snow,
+      peaks: [
+        { x: 40, w: 180, h: 72 },
+        { x: 230, w: 200, h: 82 },
+        { x: 450, w: 210, h: 76 },
+        { x: 690, w: 220, h: 88 },
+        { x: 910, w: 180, h: 70 },
+      ],
+    },
+  ],
+  waterTopY: 178,
+  channels: [
+    { x: 40, y: 410, w: 880, h: 92, speed: 36, dir: 1 },
+  ],
+};
+
+const snowParticles = Array.from({ length: 70 }, () => ({
+  x: Math.random() * CONFIG.resolution.width,
+  y: Math.random() * CONFIG.resolution.height,
+  vx: -10 - Math.random() * 14,
+  vy: 18 + Math.random() * 22,
+  size: Math.random() > 0.7 ? 2 : 1,
+}));
+
+let backdropTime = 0;
+
+function updateBackdrop(dt) {
+  backdropTime += dt;
+  const { width, height } = CONFIG.resolution;
+  for (const s of snowParticles) {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    if (s.x < 0) s.x = width;
+    if (s.y > height) {
+      s.y = 0;
+      s.x = Math.random() * width;
+    }
+  }
+}
+
+function renderBackdrop(backdrop = DEFAULT_BACKDROP, parallaxX = 0) {
+  const { width, height } = CONFIG.resolution;
+
+  // 1. Gradient sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, backdrop.waterTopY);
+  skyGrad.addColorStop(0, backdrop.skyTop);
+  skyGrad.addColorStop(0.6, backdrop.skyMid);
+  skyGrad.addColorStop(1, backdrop.skyBottom);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, width, backdrop.waterTopY);
+
+  // Subtle aurora
+  for (let x = 0; x < width; x += 8) {
+    const wave = Math.sin(x * 0.018 + backdropTime * 0.85) * 10;
+    ctx.fillStyle = backdrop.auroraColors[0];
+    ctx.fillRect(x, Math.round(38 + wave), 8, 20);
+    ctx.fillStyle = backdrop.auroraColors[1];
+    ctx.fillRect(x, Math.round(46 + wave), 8, 10);
+  }
+
+  // 2. Layered snow-covered mountains with parallax
+  for (const layer of backdrop.mountainLayers) {
+    const shift = -(parallaxX * layer.parallax);
+    for (const pk of layer.peaks) {
+      const px = pk.x + shift;
+      const half = pk.w / 2;
+      const topY = layer.baseY - pk.h;
+
+      ctx.fillStyle = layer.color;
+      ctx.beginPath();
+      ctx.moveTo(px - half, layer.baseY);
+      ctx.lineTo(px, topY);
+      ctx.lineTo(px + half, layer.baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow cap
+      ctx.fillStyle = layer.snowColor;
+      ctx.beginPath();
+      ctx.moveTo(px, topY);
+      ctx.lineTo(px - half * 0.28, topY + pk.h * 0.28);
+      ctx.lineTo(px, topY + pk.h * 0.21);
+      ctx.lineTo(px + half * 0.28, topY + pk.h * 0.28);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // 3. Fjord water & animated water channels
+  ctx.fillStyle = CONFIG.palette.deepWater;
+  ctx.fillRect(0, backdrop.waterTopY, width, height - backdrop.waterTopY);
+
+  // Scrolling wave lines
+  ctx.fillStyle = CONFIG.palette.midWater;
+  for (let y = backdrop.waterTopY + 14; y < height; y += 22) {
+    const offset = Math.floor((backdropTime * 22 + y * 3) % 64);
+    for (let x = -offset; x < width; x += 64) {
+      ctx.fillRect(x, y, 28, 2);
+    }
+  }
+
+  // Data-driven channels
+  for (const ch of backdrop.channels) {
+    ctx.fillStyle = CONFIG.palette.channelWater;
+    ctx.fillRect(ch.x, ch.y, ch.w, ch.h);
+
+    ctx.fillStyle = CONFIG.palette.iceShadow;
+    ctx.fillRect(ch.x, ch.y - 3, ch.w, 3);
+    ctx.fillRect(ch.x, ch.y + ch.h, ch.w, 3);
+
+    // Shimmer & scrolling wave lines inside channel
+    const scroll = backdropTime * ch.speed * ch.dir;
+    ctx.fillStyle = CONFIG.palette.waterFoam;
+    for (let x = ch.x + 16; x < ch.x + ch.w - 16; x += 56) {
+      const wx = ch.x + (((x - ch.x + scroll) % ch.w + ch.w) % ch.w);
+      const wy = ch.y + ch.h / 2;
+      ctx.fillRect(Math.floor(wx), Math.floor(wy - 4), 10, 2);
+      ctx.fillRect(Math.floor(wx + 6 * ch.dir), Math.floor(wy + 4), 8, 2);
+    }
+  }
+
+  // 4. Drifting snow particles
+  ctx.fillStyle = "rgba(238, 248, 255, 0.65)";
+  for (const s of snowParticles) {
+    ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+  }
 }
