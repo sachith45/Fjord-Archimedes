@@ -235,6 +235,41 @@ const LEVEL_DATA = [
   },
 ];
 
+const STORAGE_KEY = "fjord_archimedes_progress";
+let progress = { unlocked: [1], bestScores: {} };
+let gameOverReason = "BATTERIES DEPLETED — MACHINERY UNUSABLE";
+let levelClearBatteryBonus = 0;
+let levelClearTotalScore = 0;
+let levelClearStars = 1;
+let endScreenIndex = 0;
+
+function loadProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.unlocked) && typeof parsed.bestScores === "object") {
+      progress = parsed;
+      for (const lvl of LEVEL_DATA) {
+        if (progress.unlocked.includes(lvl.id)) {
+          lvl.unlocked = true;
+        }
+      }
+    }
+  } catch {
+    progress = { unlocked: [1], bestScores: {} };
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+loadProgress();
 let selectedLevelIndex = 0;
 let menuIndex = 0;
 const MENU_ITEMS = [
@@ -411,29 +446,84 @@ const STATE_HANDLERS = {
   [STATES.LEVEL_CLEAR]: {
     label: "SECTOR COMPLETE",
     enter() {
+      endScreenIndex = 0;
+      const lvl = LEVEL_DATA[selectedLevelIndex];
+      levelClearBatteryBonus = Math.round(getTotalPower() * 2);
+      levelClearTotalScore = score + levelClearBatteryBonus;
+      levelClearStars = levelClearTotalScore >= 450 ? 3 : levelClearTotalScore >= 250 ? 2 : 1;
+
+      if (!progress.unlocked.includes(lvl.id)) progress.unlocked.push(lvl.id);
       if (selectedLevelIndex + 1 < LEVEL_DATA.length) {
-        LEVEL_DATA[selectedLevelIndex + 1].unlocked = true;
+        const nextLvl = LEVEL_DATA[selectedLevelIndex + 1];
+        nextLvl.unlocked = true;
+        if (!progress.unlocked.includes(nextLvl.id)) progress.unlocked.push(nextLvl.id);
       }
+      progress.bestScores[lvl.id] = Math.max(progress.bestScores[lvl.id] || 0, levelClearTotalScore);
+      saveProgress();
     },
     exit() {},
     update() {
-      if (Input.wasPressed("Space") || Input.mouse.justClicked) {
-        if (selectedLevelIndex + 1 < LEVEL_DATA.length) {
-          selectedLevelIndex += 1;
-          setState(STATES.BRIEFING);
-        } else {
-          setState(STATES.TITLE);
+      const hasNext = selectedLevelIndex + 1 < LEVEL_DATA.length;
+      const actions = [
+        ...(hasNext ? [() => { selectedLevelIndex += 1; setState(STATES.BRIEFING); }] : []),
+        () => { restartLevel(); setState(STATES.PLAYING); },
+        () => setState(STATES.TITLE),
+      ];
+
+      if (Input.anyPressed(CONFIG.keys.left)) endScreenIndex = (endScreenIndex + actions.length - 1) % actions.length;
+      if (Input.anyPressed(CONFIG.keys.right)) endScreenIndex = (endScreenIndex + 1) % actions.length;
+
+      const btnW = 150;
+      const gap = 20;
+      const startX = (CONFIG.resolution.width - (actions.length * btnW + (actions.length - 1) * gap)) / 2;
+      for (let i = 0; i < actions.length; i++) {
+        const rect = { x: startX + i * (btnW + gap), y: 400, w: btnW, h: 42 };
+        if (pointInRect(Input.mouse.x, Input.mouse.y, rect)) {
+          endScreenIndex = i;
+          if (Input.mouse.justClicked) {
+            actions[i]();
+            return;
+          }
         }
+      }
+
+      if (Input.wasPressed("Space") || Input.wasPressed("Enter")) {
+        actions[endScreenIndex]();
       }
     },
   },
   [STATES.GAME_OVER]: {
     label: "RIG SHATTERED",
-    enter() {},
+    enter() {
+      endScreenIndex = 0;
+    },
     exit() {},
     update() {
-      if (Input.wasPressed("KeyR") || Input.wasPressed("Space")) setState(STATES.BRIEFING);
-      else if (Input.wasPressed("Escape")) setState(STATES.TITLE);
+      const actions = [
+        () => { restartLevel(); setState(STATES.PLAYING); },
+        () => setState(STATES.TITLE),
+      ];
+      if (Input.anyPressed(CONFIG.keys.left) || Input.anyPressed(CONFIG.keys.right)) {
+        endScreenIndex = (endScreenIndex + 1) % actions.length;
+      }
+      for (let i = 0; i < actions.length; i++) {
+        const rect = { x: 300 + i * 190, y: 360, w: 170, h: 44 };
+        if (pointInRect(Input.mouse.x, Input.mouse.y, rect)) {
+          endScreenIndex = i;
+          if (Input.mouse.justClicked) {
+            actions[i]();
+            return;
+          }
+        }
+      }
+      if (Input.wasPressed("KeyR")) {
+        restartLevel();
+        setState(STATES.PLAYING);
+      } else if (Input.wasPressed("Space") || Input.wasPressed("Enter")) {
+        actions[endScreenIndex]();
+      } else if (Input.wasPressed("Escape")) {
+        setState(STATES.TITLE);
+      }
     },
   },
 };
@@ -536,10 +626,13 @@ function renderStateScreen() {
       ctx.fillText(lvl.name, x + w / 2, y + 58);
 
       if (lvl.unlocked) {
-        drawSprite(ctx, SPRITES.cistern, x + w / 2, y + 125, { scale: 4, glow: CONFIG.palette.pumpGlow });
+        drawSprite(ctx, SPRITES.cistern, x + w / 2, y + 115, { scale: 3.5, glow: CONFIG.palette.pumpGlow });
         ctx.fillStyle = CONFIG.palette.pumpGlow;
         ctx.font = "bold 12px monospace";
-        ctx.fillText("UNLOCKED", x + w / 2, y + 185);
+        ctx.fillText("UNLOCKED", x + w / 2, y + 168);
+        const best = progress.bestScores[lvl.id] || 0;
+        ctx.fillStyle = CONFIG.palette.warning;
+        ctx.fillText(`BEST: ${best}`, x + w / 2, y + 188);
       } else {
         // Pixel lock icon
         ctx.fillStyle = CONFIG.palette.iceShadow;
@@ -749,7 +842,69 @@ function renderHUD() {
     return;
   }
 
-  // Generic overlay for PAUSED / LEVEL_CLEAR / GAME_OVER
+  if (currentState === STATES.LEVEL_CLEAR) {
+    ctx.fillStyle = "rgba(6, 16, 31, 0.88)";
+    ctx.fillRect(150, 80, width - 300, 390);
+    ctx.strokeStyle = CONFIG.palette.pumpGlow;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(150, 80, width - 300, 390);
+
+    const mins = String(Math.floor(levelTimer / 60)).padStart(2, "0");
+    const secs = String(Math.floor(levelTimer % 60)).padStart(2, "0");
+    const stars = "★".repeat(levelClearStars) + "☆".repeat(3 - levelClearStars);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.pumpGlow;
+    ctx.font = "bold 30px monospace";
+    ctx.fillText("SECTOR COMPLETE!", width / 2, 130);
+
+    ctx.fillStyle = CONFIG.palette.warning;
+    ctx.font = "bold 28px monospace";
+    ctx.fillText(stars, width / 2, 175);
+
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "15px monospace";
+    ctx.fillText(`DELIVERY SCORE: ${score}`, width / 2, 225);
+    ctx.fillText(`BATTERY BONUS: +${levelClearBatteryBonus}`, width / 2, 255);
+    ctx.fillText(`TIME: ${mins}:${secs}`, width / 2, 285);
+
+    ctx.fillStyle = CONFIG.palette.iceLight;
+    ctx.font = "bold 20px monospace";
+    ctx.fillText(`TOTAL SCORE: ${levelClearTotalScore}`, width / 2, 330);
+
+    const hasNext = selectedLevelIndex + 1 < LEVEL_DATA.length;
+    const labels = [...(hasNext ? ["NEXT"] : []), "RETRY", "MENU"];
+    const btnW = 150;
+    const gap = 20;
+    const startX = (width - (labels.length * btnW + (labels.length - 1) * gap)) / 2;
+    labels.forEach((lbl, i) => {
+      drawButton(startX + i * (btnW + gap), 400, btnW, 42, lbl, endScreenIndex === i);
+    });
+    return;
+  }
+
+  if (currentState === STATES.GAME_OVER) {
+    ctx.fillStyle = "rgba(6, 16, 31, 0.88)";
+    ctx.fillRect(160, 120, width - 320, 310);
+    ctx.strokeStyle = CONFIG.palette.danger;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(160, 120, width - 320, 310);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.danger;
+    ctx.font = "bold 34px monospace";
+    ctx.fillText("GAME OVER", width / 2, 185);
+
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "15px monospace";
+    ctx.fillText(gameOverReason, width / 2, 245);
+
+    const labels = ["RETRY (R)", "MENU"];
+    labels.forEach((lbl, i) => {
+      drawButton(300 + i * 190, 360, 170, 44, lbl, endScreenIndex === i);
+    });
+    return;
+  }
   const handler = STATE_HANDLERS[currentState];
   ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
   ctx.fillRect(180, 170, width - 360, 200);
@@ -1547,6 +1702,7 @@ function updatePumps(dt) {
   }
 
   if (getTotalPower() <= 0) {
+    gameOverReason = "BATTERIES DEPLETED — MACHINERY UNUSABLE";
     setState(STATES.GAME_OVER);
   }
 }
