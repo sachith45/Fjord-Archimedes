@@ -360,6 +360,7 @@ const STATE_HANDLERS = {
       updatePlayerRig(dt);
       updatePumps(dt);
       updateParcels(dt);
+      updateTutorial();
     },
   },
   [STATES.PAUSED]: {
@@ -724,6 +725,7 @@ function renderHUD() {
     renderPumps();
     renderPlayerRig();
     renderHUD();
+    renderTutorialBanner();
     return;
   }
 
@@ -1425,13 +1427,78 @@ function createPump({ id, x, y, tiltAngle = 0, direction = 1, active = true }) {
 let pumps = [];
 let selectedPumpId = null;
 
+const LEVELS = [
+  {
+    id: 1,
+    name: "FROZEN INLET",
+    floe: { x: 480, y: 440 },
+    pumps: [{ id: "p1", x: 480, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true }],
+    cisterns: [{ id: "c1", x: 480, y: 195, required: 2, filled: 0 }],
+    parcels: [{ x: 300, y: 455 }],
+    icebergs: [],
+    hasTutorial: true,
+  },
+  {
+    id: 2,
+    name: "GLACIER LOCK",
+    floe: { x: 480, y: 440 },
+    pumps: [
+      { id: "p1", x: 320, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true },
+      { id: "p2", x: 640, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: true },
+    ],
+    cisterns: [
+      { id: "c1", x: 320, y: 195, required: 2, filled: 0 },
+      { id: "c2", x: 640, y: 195, required: 2, filled: 0 },
+    ],
+    parcels: [{ x: 240, y: 455 }, { x: 720, y: 455 }],
+    icebergs: [],
+    hasTutorial: false,
+  },
+];
+
+let tutorialStep = 0;
+const TUTORIAL_PROMPTS = [
+  "Move with WASD",
+  "Collect water",
+  "Press E to rotate the pump",
+  "Watch your battery — deliver to the cistern!",
+];
+
+function updateTutorial() {
+  const lvl = LEVELS[selectedLevelIndex];
+  if (!lvl || !lvl.hasTutorial) return;
+
+  if (tutorialStep === 0 && Math.hypot(playerRig.vx, playerRig.vy) > 20) {
+    tutorialStep = 1;
+  } else if (tutorialStep === 1 && parcels.some((p) => p.state === PARCEL_STATES.CARRIED)) {
+    tutorialStep = 2;
+  } else if (tutorialStep === 2 && Input.anyPressed(CONFIG.keys.rotateCW)) {
+    tutorialStep = 3;
+  }
+}
+
+function renderTutorialBanner() {
+  const lvl = LEVELS[selectedLevelIndex];
+  if (!lvl || !lvl.hasTutorial || tutorialStep >= TUTORIAL_PROMPTS.length) return;
+
+  const { width } = CONFIG.resolution;
+  const text = `TUTORIAL: ${TUTORIAL_PROMPTS[tutorialStep]}`;
+  ctx.fillStyle = "rgba(6, 16, 31, 0.85)";
+  ctx.fillRect(230, 64, width - 460, 32);
+  ctx.strokeStyle = CONFIG.palette.warning;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(230, 64, width - 460, 32);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = CONFIG.palette.warning;
+  ctx.font = "bold 14px monospace";
+  ctx.fillText(text, width / 2, 85);
+}
+
 function initPumps() {
-  pumps = [
-    createPump({ id: "p1", x: 280, y: 310, tiltAngle: 0, direction: 1, active: true }),
-    createPump({ id: "p2", x: 480, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true }),
-    createPump({ id: "p3", x: 680, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: false }),
-  ];
-  selectedPumpId = pumps[0].id;
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  pumps = lvl.pumps.map((p) => createPump(p));
+  selectedPumpId = pumps[0]?.id ?? null;
 }
 
 function getSelectedPump() {
@@ -1564,20 +1631,13 @@ function isPumpAligned(pump) {
 }
 
 function initCisternsAndParcels() {
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
   deliveries = 0;
   consecutiveDeliveries = 0;
   levelComplete = false;
-  cisterns = [
-    { id: "c1", x: 280, y: 195, required: 2, filled: 0 },
-    { id: "c2", x: 480, y: 195, required: 2, filled: 0 },
-    { id: "c3", x: 680, y: 195, required: 2, filled: 0 },
-  ];
-  parcels = [
-    createParcel(180, 455),
-    createParcel(380, 455),
-    createParcel(580, 455),
-    createParcel(780, 455),
-  ];
+  tutorialStep = 0;
+  cisterns = lvl.cisterns.map((c) => ({ ...c }));
+  parcels = lvl.parcels.map((p) => createParcel(p.x, p.y));
 }
 
 function createParcel(x, y) {
