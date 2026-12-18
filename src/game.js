@@ -119,8 +119,10 @@ function spawnParcel() {
 }
 
 function isChannelBlocked(channelIndex) {
-  return state.calvingEvent?.phase === "blocking" &&
-    state.calvingEvent.channelIndex === channelIndex;
+  return (
+    state.calvingEvent?.phase === "blocking" &&
+    state.calvingEvent.channelIndex === channelIndex
+  );
 }
 
 function isPumpAligned(pump) {
@@ -378,8 +380,8 @@ function update(dt) {
     if (isChannelBlocked(parcel.channelIndex)) continue;
     const channel = state.level.channels[parcel.channelIndex] ?? state.level.channels[0];
     parcel.x += parcel.dir * 14 * dt;
-    if (parcel.x < channel.x + 20) parcel.x = channel.x + channel.w - 20;
-    if (parcel.x > channel.x + channel.w - 20) parcel.x = channel.x + 20;
+    if (parcel.x < channel.x + 4) parcel.x = channel.x + channel.w - 8;
+    if (parcel.x > channel.x + channel.w - 8) parcel.x = channel.x + 4;
   }
 
   // Auto-deliver when rig touches an aligned pump while carrying
