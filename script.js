@@ -188,57 +188,157 @@ window.addEventListener("mouseup", () => {
 // --- Eight-State Machine ---
 const STATES = {
   TITLE: "TITLE",
+  LEVEL_SELECT: "LEVEL_SELECT",
+  HOW_TO_PLAY: "HOW_TO_PLAY",
   BRIEFING: "BRIEFING",
   PLAYING: "PLAYING",
   PAUSED: "PAUSED",
   LEVEL_CLEAR: "LEVEL_CLEAR",
   GAME_OVER: "GAME_OVER",
-  VICTORY: "VICTORY",
-  CREDITS: "CREDITS",
 };
+
+const LEVEL_DATA = [
+  {
+    id: 1,
+    name: "FROZEN INLET",
+    objective: "Collect 4 water parcels from the lower channel and lift them to the upper cistern.",
+    hazards: "Gentle calving icebergs drift across the mid-channel.",
+    unlocked: true,
+  },
+  {
+    id: 2,
+    name: "GLACIER LOCK",
+    objective: "Fill 2 upper cisterns (6 parcels total) using 3 Archimedes screw-pumps.",
+    hazards: "Faster dual-lane icebergs and tighter glacier platforms.",
+    unlocked: false,
+  },
+  {
+    id: 3,
+    name: "ABYSSAL CALVING",
+    objective: "Deliver 9 water parcels across 3 cisterns before your hull shatters.",
+    hazards: "Heavy multi-lane iceberg drift; manage Dash & Pump batteries carefully.",
+    unlocked: false,
+  },
+  {
+    id: 4,
+    name: "POLAR VORTEX",
+    objective: "Navigate shifting currents and align 4 chained screw-pumps.",
+    hazards: "High-speed bergs and rapid battery drain in deep water.",
+    unlocked: false,
+  },
+  {
+    id: 5,
+    name: "ARCHIMEDES PEAK",
+    objective: "Restore the grand summit cistern under relentless calving.",
+    hazards: "Dense iceberg waves and narrow floe passages.",
+    unlocked: false,
+  },
+];
+
+let selectedLevelIndex = 0;
+let menuIndex = 0;
+const MENU_ITEMS = [
+  { label: "PLAY", action: () => { selectedLevelIndex = 0; setState(STATES.BRIEFING); } },
+  { label: "LEVEL SELECT", action: () => setState(STATES.LEVEL_SELECT) },
+  { label: "HOW TO PLAY", action: () => setState(STATES.HOW_TO_PLAY) },
+];
+
+function pointInRect(px, py, r) {
+  return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+}
 
 const STATE_HANDLERS = {
   [STATES.TITLE]: {
-    label: "TITLE SCREEN",
-    subtitle: "FJORD ARCHIMEDES — ARCTIC RIG ACTION",
-    prompt: "PRESS SPACE OR CLICK TO CONTINUE",
+    label: "FJORD ARCHIMEDES",
     enter() {},
     exit() {},
     update() {
-      if (Input.wasPressed("Space") || Input.mouse.justClicked) {
+      if (Input.anyPressed(CONFIG.keys.up)) menuIndex = (menuIndex + MENU_ITEMS.length - 1) % MENU_ITEMS.length;
+      if (Input.anyPressed(CONFIG.keys.down)) menuIndex = (menuIndex + 1) % MENU_ITEMS.length;
+
+      for (let i = 0; i < MENU_ITEMS.length; i++) {
+        const rect = { x: 340, y: 230 + i * 62, w: 280, h: 46 };
+        if (pointInRect(Input.mouse.x, Input.mouse.y, rect)) {
+          menuIndex = i;
+          if (Input.mouse.justClicked) {
+            MENU_ITEMS[i].action();
+            return;
+          }
+        }
+      }
+
+      if (Input.wasPressed("Space") || Input.wasPressed("Enter")) {
+        MENU_ITEMS[menuIndex].action();
+      }
+    },
+  },
+  [STATES.LEVEL_SELECT]: {
+    label: "SELECT SECTOR",
+    enter() {},
+    exit() {},
+    update() {
+      if (Input.anyPressed(CONFIG.keys.left)) selectedLevelIndex = (selectedLevelIndex + LEVEL_DATA.length - 1) % LEVEL_DATA.length;
+      if (Input.anyPressed(CONFIG.keys.right)) selectedLevelIndex = (selectedLevelIndex + 1) % LEVEL_DATA.length;
+      if (Input.wasPressed("Escape")) {
+        setState(STATES.TITLE);
+        return;
+      }
+
+      for (let i = 0; i < LEVEL_DATA.length; i++) {
+        const rect = { x: 60 + i * 172, y: 165, w: 152, h: 210 };
+        if (pointInRect(Input.mouse.x, Input.mouse.y, rect)) {
+          selectedLevelIndex = i;
+          if (Input.mouse.justClicked && LEVEL_DATA[i].unlocked) {
+            setState(STATES.BRIEFING);
+            return;
+          }
+        }
+      }
+
+      if ((Input.wasPressed("Space") || Input.wasPressed("Enter")) && LEVEL_DATA[selectedLevelIndex].unlocked) {
         setState(STATES.BRIEFING);
+      }
+    },
+  },
+  [STATES.HOW_TO_PLAY]: {
+    label: "HOW TO PLAY",
+    enter() {},
+    exit() {},
+    update() {
+      if (Input.wasPressed("Space") || Input.wasPressed("Enter") || Input.wasPressed("Escape") || Input.mouse.justClicked) {
+        setState(STATES.TITLE);
       }
     },
   },
   [STATES.BRIEFING]: {
     label: "MISSION BRIEFING",
-    subtitle: "COLLECT WATER PARCELS • ALIGN SCREW-PUMPS • FILL CISTERNS",
-    prompt: "PRESS SPACE OR ENTER TO LAUNCH",
     enter() {},
     exit() {},
     update() {
-      if (Input.wasPressed("Space") || Input.wasPressed("Enter")) {
+      const startBtn = { x: 360, y: 405, w: 240, h: 48 };
+      if (
+        Input.wasPressed("Space") ||
+        Input.wasPressed("Enter") ||
+        (Input.mouse.justClicked && pointInRect(Input.mouse.x, Input.mouse.y, startBtn))
+      ) {
         setState(STATES.PLAYING);
+      } else if (Input.wasPressed("Escape")) {
+        setState(STATES.LEVEL_SELECT);
       }
     },
   },
   [STATES.PLAYING]: {
     label: "PLAYING",
-    subtitle: "P: PAUSE • L: LEVEL CLEAR • G: GAME OVER • V: VICTORY",
-    prompt: "PRESS P TO PAUSE",
     enter() {},
     exit() {},
     update() {
       if (Input.wasPressed("KeyP")) setState(STATES.PAUSED);
       else if (Input.wasPressed("KeyL")) setState(STATES.LEVEL_CLEAR);
       else if (Input.wasPressed("KeyG")) setState(STATES.GAME_OVER);
-      else if (Input.wasPressed("KeyV")) setState(STATES.VICTORY);
     },
   },
   [STATES.PAUSED]: {
     label: "PAUSED",
-    subtitle: "SIMULATION SUSPENDED",
-    prompt: "PRESS P TO RESUME • R TO RESTART",
     enter() {},
     exit() {},
     update() {
@@ -247,45 +347,31 @@ const STATE_HANDLERS = {
     },
   },
   [STATES.LEVEL_CLEAR]: {
-    label: "LEVEL CLEAR",
-    subtitle: "CISTERNS FILLED SUCCESSFULLY",
-    prompt: "PRESS SPACE FOR NEXT SECTOR",
-    enter() {},
+    label: "SECTOR COMPLETE",
+    enter() {
+      if (selectedLevelIndex + 1 < LEVEL_DATA.length) {
+        LEVEL_DATA[selectedLevelIndex + 1].unlocked = true;
+      }
+    },
     exit() {},
     update() {
-      if (Input.wasPressed("Space")) setState(STATES.PLAYING);
+      if (Input.wasPressed("Space") || Input.mouse.justClicked) {
+        if (selectedLevelIndex + 1 < LEVEL_DATA.length) {
+          selectedLevelIndex += 1;
+          setState(STATES.BRIEFING);
+        } else {
+          setState(STATES.TITLE);
+        }
+      }
     },
   },
   [STATES.GAME_OVER]: {
-    label: "GAME OVER",
-    subtitle: "RIG HULL SHATTERED BY CALVING ICEBERGS",
-    prompt: "PRESS R TO RETRY",
+    label: "RIG SHATTERED",
     enter() {},
     exit() {},
     update() {
-      if (Input.wasPressed("KeyR")) setState(STATES.PLAYING);
-    },
-  },
-  [STATES.VICTORY]: {
-    label: "VICTORY",
-    subtitle: "ALL ARCTIC SECTORS RESTORED",
-    prompt: "PRESS SPACE FOR CREDITS",
-    enter() {},
-    exit() {},
-    update() {
-      if (Input.wasPressed("Space")) setState(STATES.CREDITS);
-    },
-  },
-  [STATES.CREDITS]: {
-    label: "CREDITS",
-    subtitle: "FJORD ARCHIMEDES • BUILT WITH HTML5 CANVAS 2D",
-    prompt: "PRESS SPACE OR R TO RETURN TO TITLE",
-    enter() {},
-    exit() {},
-    update() {
-      if (Input.wasPressed("Space") || Input.wasPressed("KeyR")) {
-        setState(STATES.TITLE);
-      }
+      if (Input.wasPressed("KeyR") || Input.wasPressed("Space")) setState(STATES.BRIEFING);
+      else if (Input.wasPressed("Escape")) setState(STATES.TITLE);
     },
   },
 };
@@ -311,30 +397,199 @@ function update(dt) {
   STATE_HANDLERS[currentState]?.update?.(dt);
 }
 
+function drawButton(x, y, w, h, label, active) {
+  ctx.save();
+  if (active) {
+    ctx.shadowColor = CONFIG.palette.dashGlow;
+    ctx.shadowBlur = 14;
+  }
+  ctx.fillStyle = active ? "rgba(27, 75, 114, 0.95)" : "rgba(8, 19, 38, 0.85)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = active ? CONFIG.palette.dashGlow : CONFIG.palette.iceShadow;
+  ctx.lineWidth = active ? 2.5 : 1.5;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = active ? CONFIG.palette.snow : CONFIG.palette.iceLight;
+  ctx.font = "bold 18px monospace";
+  ctx.fillText(label, x + w / 2, y + h / 2 + 6);
+}
+
+function renderStateScreen() {
+  const { width } = CONFIG.resolution;
+
+  if (currentState === STATES.TITLE) {
+    // Animated floating rig & title
+    const bobY = Math.sin(backdropTime * 2.5) * 6;
+    drawSprite(ctx, SPRITES.rig[Math.floor(backdropTime * 4) % 2], width / 2, 160 + bobY, {
+      scale: 4,
+      glow: CONFIG.palette.dashGlow,
+      glowBlur: 10,
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "bold 42px monospace";
+    ctx.fillText("FJORD ARCHIMEDES", width / 2, 95);
+
+    MENU_ITEMS.forEach((item, i) => {
+      drawButton(340, 230 + i * 62, 280, 46, item.label, menuIndex === i);
+    });
+    return;
+  }
+
+  if (currentState === STATES.LEVEL_SELECT) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.iceLight;
+    ctx.font = "bold 30px monospace";
+    ctx.fillText("SELECT SECTOR", width / 2, 95);
+
+    LEVEL_DATA.forEach((lvl, i) => {
+      const x = 60 + i * 172;
+      const y = 165;
+      const w = 152;
+      const h = 210;
+      const selected = selectedLevelIndex === i;
+
+      ctx.save();
+      if (selected) {
+        ctx.shadowColor = lvl.unlocked ? CONFIG.palette.dashGlow : CONFIG.palette.danger;
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = "rgba(8, 19, 38, 0.88)";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = selected ? (lvl.unlocked ? CONFIG.palette.dashGlow : CONFIG.palette.danger) : CONFIG.palette.iceShadow;
+      ctx.lineWidth = selected ? 2.5 : 1.5;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = lvl.unlocked ? CONFIG.palette.iceLight : CONFIG.palette.iceShadow;
+      ctx.font = "bold 18px monospace";
+      ctx.fillText(`SECTOR ${lvl.id}`, x + w / 2, y + 34);
+
+      ctx.fillStyle = CONFIG.palette.snow;
+      ctx.font = "12px monospace";
+      ctx.fillText(lvl.name, x + w / 2, y + 58);
+
+      if (lvl.unlocked) {
+        drawSprite(ctx, SPRITES.cistern, x + w / 2, y + 125, { scale: 4, glow: CONFIG.palette.pumpGlow });
+        ctx.fillStyle = CONFIG.palette.pumpGlow;
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("UNLOCKED", x + w / 2, y + 185);
+      } else {
+        // Pixel lock icon
+        ctx.fillStyle = CONFIG.palette.iceShadow;
+        ctx.fillRect(x + w / 2 - 14, y + 115, 28, 22);
+        ctx.strokeStyle = CONFIG.palette.iceShadow;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x + w / 2 - 8, y + 101, 16, 14);
+        ctx.fillStyle = CONFIG.palette.danger;
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("LOCKED", x + w / 2, y + 185);
+      }
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.warning;
+    ctx.font = "14px monospace";
+    ctx.fillText("ARROWS / CLICK TO CHOOSE • ENTER TO LAUNCH • ESC TO BACK", width / 2, 435);
+    return;
+  }
+
+  if (currentState === STATES.HOW_TO_PLAY) {
+    ctx.fillStyle = "rgba(6, 16, 31, 0.86)";
+    ctx.fillRect(140, 100, width - 280, 330);
+    ctx.strokeStyle = CONFIG.palette.iceLight;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(140, 100, width - 280, 330);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.iceLight;
+    ctx.font = "bold 28px monospace";
+    ctx.fillText("HOW TO PLAY", width / 2, 148);
+
+    const lines = [
+      "WASD / ARROWS : Pilot the glacier-floe rig",
+      "SHIFT : High-speed dash (uses Dash Battery)",
+      "E / Q : Rotate Archimedes screw-pump CW / CCW",
+      "MOUSE CLICK : Select or activate a screw-pump",
+      "P / R : Pause or Restart Sector",
+    ];
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "15px monospace";
+    lines.forEach((line, idx) => ctx.fillText(line, width / 2, 200 + idx * 34));
+
+    ctx.fillStyle = CONFIG.palette.warning;
+    ctx.font = "bold 14px monospace";
+    ctx.fillText("PRESS SPACE, ESC, OR CLICK TO RETURN", width / 2, 400);
+    return;
+  }
+
+  if (currentState === STATES.BRIEFING) {
+    const lvl = LEVEL_DATA[selectedLevelIndex];
+    ctx.fillStyle = "rgba(6, 16, 31, 0.88)";
+    ctx.fillRect(120, 90, width - 240, 380);
+    ctx.strokeStyle = CONFIG.palette.iceLight;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(120, 90, width - 240, 380);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.iceLight;
+    ctx.font = "bold 28px monospace";
+    ctx.fillText(`SECTOR ${lvl.id}: ${lvl.name}`, width / 2, 140);
+
+    ctx.fillStyle = CONFIG.palette.pumpGlow;
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("OBJECTIVE", width / 2, 185);
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "14px monospace";
+    ctx.fillText(lvl.objective, width / 2, 210);
+
+    ctx.fillStyle = CONFIG.palette.warning;
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("HAZARD INTEL", width / 2, 255);
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "14px monospace";
+    ctx.fillText(lvl.hazards, width / 2, 280);
+
+    ctx.fillStyle = CONFIG.palette.dashGlow;
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("CONTROLS REMINDER", width / 2, 325);
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "13px monospace";
+    ctx.fillText("WASD/ARROWS: Move • SHIFT: Dash • E/Q: Rotate Pump • CLICK: Select", width / 2, 350);
+
+    const startBtn = { x: 360, y: 405, w: 240, h: 48 };
+    const hovered = pointInRect(Input.mouse.x, Input.mouse.y, startBtn);
+    drawButton(startBtn.x, startBtn.y, startBtn.w, startBtn.h, "START MISSION", hovered || true);
+    return;
+  }
+
+  // Generic overlay for PLAYING / PAUSED / LEVEL_CLEAR / GAME_OVER
+  const handler = STATE_HANDLERS[currentState];
+  ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
+  ctx.fillRect(180, 170, width - 360, 200);
+  ctx.strokeStyle = CONFIG.palette.iceLight;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(180, 170, width - 360, 200);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = CONFIG.palette.iceLight;
+  ctx.font = "bold 32px monospace";
+  ctx.fillText(handler.label, width / 2, 250);
+
+  ctx.fillStyle = CONFIG.palette.warning;
+  ctx.font = "bold 15px monospace";
+  ctx.fillText("PRESS SPACE / P / R TO CONTINUE", width / 2, 315);
+}
+
 function render() {
   const { width } = CONFIG.resolution;
   const parallaxX = (Input.mouse.x - width / 2) * 0.08;
   renderBackdrop(DEFAULT_BACKDROP, parallaxX);
-
-  const handler = STATE_HANDLERS[currentState];
-  ctx.fillStyle = "rgba(6, 16, 31, 0.72)";
-  ctx.fillRect(140, 150, width - 280, 240);
-  ctx.strokeStyle = CONFIG.palette.iceLight;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(140, 150, width - 280, 240);
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = CONFIG.palette.iceLight;
-  ctx.font = "bold 34px monospace";
-  ctx.fillText(handler.label, width / 2, 225);
-
-  ctx.fillStyle = CONFIG.palette.snow;
-  ctx.font = "16px monospace";
-  ctx.fillText(handler.subtitle, width / 2, 275);
-
-  ctx.fillStyle = CONFIG.palette.warning;
-  ctx.font = "bold 16px monospace";
-  ctx.fillText(handler.prompt, width / 2, 335);
+  renderStateScreen();
 
   // Logical mouse coordinates readout
   ctx.textAlign = "left";
