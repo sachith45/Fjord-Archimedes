@@ -1322,6 +1322,10 @@ const PARCEL_STATES = {
 
 let cisterns = [];
 let parcels = [];
+let score = 0;
+let deliveries = 0;
+let consecutiveDeliveries = 0;
+let levelComplete = false;
 
 function normalizeAngle(a) {
   let res = a % (Math.PI * 2);
@@ -1335,6 +1339,9 @@ function isPumpAligned(pump) {
 }
 
 function initCisternsAndParcels() {
+  deliveries = 0;
+  consecutiveDeliveries = 0;
+  levelComplete = false;
   cisterns = [
     { id: "c1", x: 280, y: 195, required: 2, filled: 0 },
     { id: "c2", x: 480, y: 195, required: 2, filled: 0 },
@@ -1393,6 +1400,7 @@ function updateParcels(dt) {
         p.state = PARCEL_STATES.SPILLED;
         p.vx = (Math.random() - 0.5) * 90;
         p.vy = 110;
+        consecutiveDeliveries = 0;
         continue;
       }
 
@@ -1407,6 +1415,9 @@ function updateParcels(dt) {
         const cistern = cisterns.find((c) => Math.abs(c.x - pump.x) < 40);
         if (cistern && cistern.filled < cistern.required) {
           cistern.filled += 1;
+          deliveries += 1;
+          consecutiveDeliveries += 1;
+          score += 100 + (consecutiveDeliveries - 1) * 25;
         }
         // Respawn a new parcel in channel if more are needed
         if (cisterns.some((c) => c.filled < c.required)) {
@@ -1428,24 +1439,45 @@ function updateParcels(dt) {
 
   // Check level clear
   if (cisterns.length > 0 && cisterns.every((c) => c.filled >= c.required)) {
+    levelComplete = true;
     setState(STATES.LEVEL_CLEAR);
   }
 }
 
 function renderCisternsAndParcels() {
-  // Cisterns
+  // Cisterns with rising water level & completion glow
   for (const c of cisterns) {
+    const complete = c.filled >= c.required;
     drawSprite(ctx, SPRITES.cistern, c.x, c.y, {
       scale: 3.5,
-      glow: c.filled >= c.required ? CONFIG.palette.pumpGlow : CONFIG.palette.iceLight,
-      glowBlur: 8,
+      glow: complete ? CONFIG.palette.pumpGlow : CONFIG.palette.iceLight,
+      glowBlur: complete ? 16 : 6,
     });
 
+    // Rising water level gauge inside cistern
+    const ratio = Math.min(1, c.filled / c.required);
+    const gaugeW = 28;
+    const gaugeH = 14;
+    const fillH = Math.round(gaugeH * ratio);
+    ctx.fillStyle = CONFIG.palette.navy;
+    ctx.fillRect(c.x - gaugeW / 2, c.y - gaugeH / 2, gaugeW, gaugeH);
+    if (fillH > 0) {
+      ctx.fillStyle = complete ? CONFIG.palette.pumpGlow : CONFIG.palette.iceLight;
+      ctx.fillRect(c.x - gaugeW / 2, c.y + gaugeH / 2 - fillH, gaugeW, fillH);
+    }
+
     ctx.textAlign = "center";
-    ctx.fillStyle = c.filled >= c.required ? CONFIG.palette.pumpGlow : CONFIG.palette.snow;
+    ctx.fillStyle = complete ? CONFIG.palette.pumpGlow : CONFIG.palette.snow;
     ctx.font = "bold 13px monospace";
     ctx.fillText(`${c.filled}/${c.required}`, c.x, c.y - 24);
   }
+
+  // Delivery & Score HUD
+  ctx.textAlign = "right";
+  ctx.fillStyle = CONFIG.palette.snow;
+  ctx.font = "bold 14px monospace";
+  const totalReq = cisterns.reduce((acc, c) => acc + c.required, 0);
+  ctx.fillText(`DELIVERED: ${deliveries}/${totalReq}  |  STREAK: x${consecutiveDeliveries}  |  SCORE: ${score}`, CONFIG.resolution.width - 18, 26);
 
   // Parcels
   for (const p of parcels) {
