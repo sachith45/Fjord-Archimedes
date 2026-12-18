@@ -343,7 +343,11 @@ function render() {
   ctx.textAlign = "left";
   ctx.fillStyle = CONFIG.palette.snow;
   ctx.font = "12px monospace";
-  ctx.fillText(`STATE: ${currentState} | MOUSE: (${Math.round(Input.mouse.x)}, ${Math.round(Input.mouse.y)})`, 16, 26);
+  ctx.fillText(`STATE: ${currentState} | MOUSE: (${Math.round(Input.mouse.x)}, ${Math.round(Input.mouse.y)}) | ~ / F1: SPRITES`, 16, 26);
+
+  if (showSpriteDebug) {
+    renderSpriteDebugOverlay();
+  }
 }
 
 let lastTime = performance.now();
@@ -359,3 +363,268 @@ function loop(now) {
 }
 
 requestAnimationFrame(loop);
+
+// --- Procedural Pixel-Art Sprite Generator ---
+function createSpriteFromGrid(grid, colorMap) {
+  const h = grid.length;
+  const w = grid[0].length;
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext("2d");
+  octx.imageSmoothingEnabled = false;
+
+  for (let y = 0; y < h; y++) {
+    const row = grid[y];
+    for (let x = 0; x < w; x++) {
+      const ch = row[x];
+      if (ch === "." || !colorMap[ch]) continue;
+      octx.fillStyle = colorMap[ch];
+      octx.fillRect(x, y, 1, 1);
+    }
+  }
+  return off;
+}
+
+const SPRITE_COLORS = {
+  N: CONFIG.palette.navy,
+  D: CONFIG.palette.iceShadow,
+  M: CONFIG.palette.iceMid,
+  L: CONFIG.palette.iceLight,
+  W: CONFIG.palette.snow,
+  B: CONFIG.palette.brassDark,
+  C: CONFIG.palette.brassMid,
+  G: CONFIG.palette.brassLight,
+  P: CONFIG.palette.pumpGlow,
+  Q: CONFIG.palette.dashGlow,
+  R: CONFIG.palette.danger,
+  Y: CONFIG.palette.warning,
+  K: CONFIG.palette.mountainDark,
+  S: CONFIG.palette.mountainSnow,
+};
+
+const SPRITES = {
+  rig: [
+    createSpriteFromGrid([
+      "....WWWWWWWW....",
+      "..WWLLLLLLLLWW..",
+      ".WLLMMMMMMMMLLW.",
+      "WLLMNNBBBBNNMLLW",
+      "DLMMNBGGGGGNMMMD",
+      "DLMMNBCGCCGNMMMD",
+      "DDMMNNBBBBNNMMDD",
+      ".DDMMMMMMMMMMDD.",
+      "..DDDDDDDDDDDD..",
+      "...QQ......PP...",
+    ], SPRITE_COLORS),
+    createSpriteFromGrid([
+      "....WWWWWWWW....",
+      "..WWLLLLLLLLWW..",
+      ".WLLMMMMMMMMLLW.",
+      "WLLMNNBBBBNNMLLW",
+      "DLMMNBCCCCGNMMMD",
+      "DLMMNBGGGGGNMMMD",
+      "DDMMNNBBBBNNMMDD",
+      ".DDMMMMMMMMMMDD.",
+      "..DDDDDDDDDDDD..",
+      "...PP......QQ...",
+    ], SPRITE_COLORS),
+  ],
+  pump: [
+    createSpriteFromGrid([
+      ".....YY.....",
+      "....YYYY....",
+      "..BBBBBBBB..",
+      ".BCCCCCCCCB.",
+      ".BCGGGGGGCB.",
+      ".BCNNNNNNCB.",
+      ".BCGGGGGGCB.",
+      ".BCNNNNNNCB.",
+      ".BCGGGGGGCB.",
+      "..BBBBBBBB..",
+    ], SPRITE_COLORS),
+    createSpriteFromGrid([
+      ".....YY.....",
+      "....YYYY....",
+      "..BBBBBBBB..",
+      ".BCCCCCCCCB.",
+      ".BCNNNNNNCB.",
+      ".BCGGGGGGCB.",
+      ".BCNNNNNNCB.",
+      ".BCGGGGGGCB.",
+      ".BCNNNNNNCB.",
+      "..BBBBBBBB..",
+    ], SPRITE_COLORS),
+    createSpriteFromGrid([
+      ".....YY.....",
+      "....YYYY....",
+      "..BBBBBBBB..",
+      ".BCCCCCCCCB.",
+      ".BCGGNNNGCB.",
+      ".BCGNNNNGCB.",
+      ".BCGGGGGGCB.",
+      ".BCGNNNNGCB.",
+      ".BCGGNNNGCB.",
+      "..BBBBBBBB..",
+    ], SPRITE_COLORS),
+    createSpriteFromGrid([
+      ".....YY.....",
+      "....YYYY....",
+      "..BBBBBBBB..",
+      ".BCCCCCCCCB.",
+      ".BCGNNNNGCB.",
+      ".BCGGGGGGCB.",
+      ".BCGNNNNGCB.",
+      ".BCGGGGGGCB.",
+      ".BCGNNNNGCB.",
+      "..BBBBBBBB..",
+    ], SPRITE_COLORS),
+  ],
+  parcel: createSpriteFromGrid([
+    "..LLLL..",
+    ".LWWWWL.",
+    "LWWLLWWL",
+    "LWLMMLLW",
+    "LMMMMMML",
+    ".LMMMML.",
+    "..LLLL..",
+  ], SPRITE_COLORS),
+  icebergSmall: createSpriteFromGrid([
+    "....WW....",
+    "...WWWW...",
+    "..WWLLWW..",
+    ".WLLMMLLW.",
+    "DLMMMMMMLD",
+    "DDMMMMMMDD",
+    ".DDDDDDDD.",
+  ], SPRITE_COLORS),
+  icebergLarge: createSpriteFromGrid([
+    "......WW........",
+    ".....WWWW...WW..",
+    "....WWLLWW.WWWW.",
+    "..WWWLLLLWWLLWW.",
+    ".WLLLMMMMMMLLMMW",
+    "WLLMMMMMMMMMMMML",
+    "DMMMMMMMMMMMMMMD",
+    "DDMMMMMMMMMMMMDD",
+    ".DDDDDDDDDDDDDD.",
+  ], SPRITE_COLORS),
+  battery: createSpriteFromGrid([
+    "..BBBB..",
+    ".BYYYYB.",
+    "BQQQQQQB",
+    "BQQLLQQB",
+    "BQQQQQQB",
+    "BQQLLQQB",
+    "BQQQQQQB",
+    ".BBBBBB.",
+  ], SPRITE_COLORS),
+  cistern: createSpriteFromGrid([
+    "..BBBBBBBBBB..",
+    ".BCCCCCCCCCCB.",
+    "BCNNNNNNNNNNCB",
+    "BCNLLLLLLLLNCB",
+    "BCNLMMMMMMLNCB",
+    "BCNLMMMMMMLNCB",
+    "BCNNNNNNNNNNCB",
+    ".BBBBBBBBBBBB.",
+  ], SPRITE_COLORS),
+  rechargeStation: createSpriteFromGrid([
+    "...PPPPPP...",
+    "..PWWWWWWP..",
+    ".PWWQQQQWWP.",
+    "BCCCCCCCCCCB",
+    "BCGGGGGGGGCB",
+    "BCCCCCCCCCCB",
+    "DDDDDDDDDDDD",
+  ], SPRITE_COLORS),
+  mountain: createSpriteFromGrid([
+    ".......SS.......",
+    "......SSSS......",
+    ".....SSWWSS.....",
+    "....SSWWWWSS....",
+    "...KKSSWWSSKK...",
+    "..KKKKSSSSKKKK..",
+    ".KKKKKKKKKKKKKK.",
+    "KKKKKKKKKKKKKKKK",
+  ], SPRITE_COLORS),
+};
+
+function drawSprite(targetCtx, sprite, x, y, options = {}) {
+  const {
+    scale = 1,
+    rotation = 0,
+    flipX = false,
+    flipY = false,
+    glow = null,
+    glowBlur = 8,
+  } = options;
+
+  targetCtx.save();
+  targetCtx.translate(Math.round(x), Math.round(y));
+  if (rotation !== 0) targetCtx.rotate(rotation);
+  targetCtx.scale(flipX ? -scale : scale, flipY ? -scale : scale);
+
+  if (glow) {
+    targetCtx.shadowColor = glow;
+    targetCtx.shadowBlur = glowBlur;
+  }
+
+  targetCtx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+  targetCtx.restore();
+}
+
+let showSpriteDebug = false;
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Backquote" || e.code === "F1") {
+    e.preventDefault();
+    showSpriteDebug = !showSpriteDebug;
+  }
+});
+
+function renderSpriteDebugOverlay() {
+  const { width, height } = CONFIG.resolution;
+  ctx.fillStyle = "rgba(6, 16, 31, 0.92)";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = CONFIG.palette.iceLight;
+  ctx.font = "bold 16px monospace";
+  ctx.fillText("DEBUG SPRITE SHEET (PRESS ` OR F1 TO CLOSE)", 24, 34);
+
+  const entries = [
+    ["rig[0]", SPRITES.rig[0]],
+    ["rig[1]", SPRITES.rig[1]],
+    ["pump[0]", SPRITES.pump[0]],
+    ["pump[1]", SPRITES.pump[1]],
+    ["pump[2]", SPRITES.pump[2]],
+    ["pump[3]", SPRITES.pump[3]],
+    ["parcel", SPRITES.parcel],
+    ["icebergSmall", SPRITES.icebergSmall],
+    ["icebergLarge", SPRITES.icebergLarge],
+    ["battery", SPRITES.battery],
+    ["cistern", SPRITES.cistern],
+    ["rechargeStation", SPRITES.rechargeStation],
+    ["mountain", SPRITES.mountain],
+  ];
+
+  const cols = 5;
+  const startX = 100;
+  const startY = 105;
+  const cellW = 180;
+  const cellH = 130;
+
+  entries.forEach(([name, sprite], i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const cx = startX + col * cellW;
+    const cy = startY + row * cellH;
+
+    drawSprite(ctx, sprite, cx, cy, { scale: 4, glow: CONFIG.palette.iceLight, glowBlur: 6 });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = CONFIG.palette.snow;
+    ctx.font = "12px monospace";
+    ctx.fillText(`${name} (${sprite.width}x${sprite.height})`, cx, cy + 44);
+  });
+}
