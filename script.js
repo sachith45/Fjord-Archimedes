@@ -395,6 +395,7 @@ const STATE_HANDLERS = {
       updatePlayerRig(dt);
       updatePumps(dt);
       updateParcels(dt);
+      updateHazards(dt);
       updateTutorial();
     },
   },
@@ -814,9 +815,15 @@ function renderHUD() {
 }
 
   if (currentState === STATES.PLAYING) {
+    ctx.save();
+    if (shakeTimer > 0) {
+      ctx.translate((Math.random() - 0.5) * shakeIntensity * 2, (Math.random() - 0.5) * shakeIntensity * 2);
+    }
+    renderHazards();
     renderCisternsAndParcels();
     renderPumps();
     renderPlayerRig();
+    ctx.restore();
     renderHUD();
     renderTutorialBanner();
     return;
@@ -1773,6 +1780,7 @@ function restartLevel() {
   initPlayerRig();
   initPumps();
   initCisternsAndParcels();
+  initIcebergsAndZones();
 }
 
 function normalizeAngle(a) {
@@ -1930,5 +1938,163 @@ function renderCisternsAndParcels() {
           ? CONFIG.palette.pumpGlow
           : CONFIG.palette.iceLight;
     drawSprite(ctx, SPRITES.parcel, p.x, p.y, { scale: 2.5, glow, glowBlur: 6 });
+  }
+}
+
+// --- Reusable Icebergs, Pixel-Mask Collision & Danger Zones ---
+const spriteMasks = new WeakMap();
+
+function getSpriteMask(sprite) {
+  if (spriteMasks.has(sprite)) return spriteMasks.get(sprite);
+  const octx = sprite.getContext("2d");
+  const data = octx.getImageData(0, 0, sprite.width, sprite.height).data;
+  const mask = new Uint8Array(sprite.width * sprite.height);
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = data[i * 4 + 3] > 20 ? 1 : 0;
+  }
+  spriteMasks.set(sprite, mask);
+  return mask;
+}
+
+function createIceberg({ x, y, variant = "small", pattern = "horizontal", speed = 60, range = 140, dir = 1 }) {
+  const sprite = variant === "large" ? SPRITES.icebergLarge : SPRITES.icebergSmall;
+  const scale = 3;
+  return {
+    originX: x,
+    originY: y,
+    x,
+    y,
+    variant,
+    pattern,
+    speed,
+    range,
+    dir,
+    phase: 0,
+    sprite,
+    scale,
+    w: sprite.width * scale,
+    h: sprite.height * scale,
+  };
+}
+
+let icebergs = [];
+let dangerZones = [];
+let shakeTimer = 0;
+let shakeIntensity = 0;
+
+function initIcebergsAndZones() {
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+  icebergs = (lvl.icebergs || []).map((b) => createIceberg(b));
+  dangerZones = lvl.dangerZones || [];
+  shakeTimer = 0;
+  shakeIntensity = 0;
+}
+
+function updateIceberg(berg, dt) {
+  berg.phase += dt * (berg.speed / Math.max(40, berg.range));
+  if (berg.pattern === "horizontal") {
+    berg.x = berg.originX + Math.sin(berg.phase) * berg.range * berg.dir;
+  } else if (berg.pattern === "vertical") {
+    berg.y = berg.originY + Math.sin(berg.phase) * berg.range * berg.dir;
+  } else if (berg.pattern === "loop") {
+    berg.x = berg.originX + Math.cos(berg.phase) * berg.range;
+    berg.y = berg.originY + Math.sin(berg.phase) * (berg.range * 0.45);
+  }
+}
+
+function drawIceberg(berg) {
+  const bobY = Math.sin(backdropTime * 2.4 + berg.originX * 0.05) * 2.5;
+  drawSprite(ctx, berg.sprite, berg.x, berg.y + bobY, {
+    scale: berg.scale,
+    glow: CONFIG.palette.iceLight,
+    glowBlur: 5,
+  });
+}
+
+function checkIcebergCollision(rig, berg) {
+  const rigSprite = SPRITES.rig[0];
+  const rigW = rigSprite.width * 3;
+  const rigH = rigSprite.height * 3;
+
+  const rLeft = rig.x - rigW / 2;
+  const rTop = rig.y - rigH / 2;
+  const bLeft = berg.x - berg.w / 2;
+  const bTop = berg.y - berg.h / 2;
+
+  // 1. AABB Broad-Phase
+  const overlapLeft = Math.max(rLeft, bLeft);
+  const overlapTop = Math.max(rTop, bTop);
+  const overlapRight = Math.min(rLeft + rigW, bLeft + berg.w);
+  const overlapBottom = Math.min(rTop + rigH, bTop + berg.h);
+  if (overlapLeft >= overlapRight || overlapTop >= overlapBottom) return false;
+
+  // 2. Pixel-Mask Narrow-Phase
+  const rigMask = getSpriteMask(rigSprite);
+  const bergMask = getSpriteMask(berg.sprite);
+
+  for (let py = Math.floor(overlapTop); py < overlapBottom; py += 2) {
+    for (let px = Math.floor(overlapLeft); px < overlapRight; px += 2) {
+      const rx = Math.floor((px - rLeft) / 3);
+      const ry = Math.floor((py - rTop) / 3);
+      const bx = Math.floor((px - bLeft) / berg.scale);
+      const by = Math.floor((py - bTop) / berg.scale);
+      if (
+        rx >= 0 && rx < rigSprite.width && ry >= 0 && ry < rigSprite.height &&
+        bx >= 0 && bx < berg.sprite.width && by >= 0 && by < berg.sprite.height
+      ) {
+        if (rigMask[ry * rigSprite.width + rx] && bergMask[by * berg.sprite.width + bx]) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function updateHazards(dt) {
+  if (shakeTimer > 0) shakeTimer -= dt;
+  const lvl = LEVELS[selectedLevelIndex] || LEVELS[0];
+
+  // Dangerous water zones
+  for (const dz of dangerZones) {
+    if (pointInRect(playerRig.x, playerRig.y, dz)) {
+      gameOverReason = "SWEPT INTO ABYSSAL WATER ZONE";
+      setState(STATES.GAME_OVER);
+      return;
+    }
+  }
+
+  for (const berg of icebergs) {
+    updateIceberg(berg, dt);
+    if (checkIcebergCollision(playerRig, berg)) {
+      const dx = playerRig.x - berg.x || 1;
+      const dy = playerRig.y - berg.y || 1;
+      const len = Math.hypot(dx, dy);
+      playerRig.vx = (dx / len) * 260;
+      playerRig.vy = (dy / len) * 260;
+      shakeTimer = 0.28;
+      shakeIntensity = 6;
+
+      if (lvl.loseOnHit) {
+        gameOverReason = "HULL SHATTERED BY CALVING ICEBERG";
+        setState(STATES.GAME_OVER);
+        return;
+      } else {
+        drainPower(25);
+      }
+    }
+  }
+}
+
+function renderHazards() {
+  for (const dz of dangerZones) {
+    ctx.fillStyle = "rgba(255, 94, 108, 0.25)";
+    ctx.fillRect(dz.x, dz.y, dz.w, dz.h);
+    ctx.strokeStyle = CONFIG.palette.danger;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(dz.x, dz.y, dz.w, dz.h);
+  }
+  for (const berg of icebergs) {
+    drawIceberg(berg);
   }
 }
