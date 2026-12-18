@@ -331,6 +331,7 @@ const STATE_HANDLERS = {
     label: "PLAYING",
     enter() {
       initPlayerRig();
+      initPumps();
     },
     exit() {},
     update(dt) {
@@ -347,6 +348,7 @@ const STATE_HANDLERS = {
         return;
       }
       updatePlayerRig(dt);
+      updatePumps(dt);
     },
   },
   [STATES.PAUSED]: {
@@ -580,6 +582,7 @@ function renderStateScreen() {
   }
 
   if (currentState === STATES.PLAYING) {
+    renderPumps();
     renderPlayerRig();
     return;
   }
@@ -1190,4 +1193,117 @@ function renderPlayerRig() {
     glow: CONFIG.palette.dashGlow,
     glowBlur: 8,
   });
+}
+
+// --- Reusable Archimedes Screw-Pump System ---
+function createPump({ id, x, y, tiltAngle = 0, direction = 1, active = true }) {
+  return {
+    id,
+    x,
+    y,
+    tiltAngle,
+    rotationPhase: 0,
+    rotationSpeed: 6,
+    direction, // 1 = forward, -1 = reverse
+    active,
+  };
+}
+
+let pumps = [];
+let selectedPumpId = null;
+
+function initPumps() {
+  pumps = [
+    createPump({ id: "p1", x: 280, y: 310, tiltAngle: 0, direction: 1, active: true }),
+    createPump({ id: "p2", x: 480, y: 310, tiltAngle: Math.PI / 2, direction: 1, active: true }),
+    createPump({ id: "p3", x: 680, y: 310, tiltAngle: -Math.PI / 2, direction: -1, active: false }),
+  ];
+  selectedPumpId = pumps[0].id;
+}
+
+function getSelectedPump() {
+  return pumps.find((p) => p.id === selectedPumpId) || pumps[0] || null;
+}
+
+function updatePump(pump, dt) {
+  if (!pump.active) return;
+  pump.rotationPhase += pump.direction * pump.rotationSpeed * dt;
+}
+
+function updatePumps(dt) {
+  if (Input.anyPressed(CONFIG.keys.rotateCW)) {
+    const p = getSelectedPump();
+    if (p) {
+      p.tiltAngle += Math.PI / 2;
+      p.direction = 1;
+    }
+  }
+  if (Input.anyPressed(CONFIG.keys.rotateCCW)) {
+    const p = getSelectedPump();
+    if (p) {
+      p.tiltAngle -= Math.PI / 2;
+      p.direction = -1;
+    }
+  }
+
+  if (Input.mouse.justClicked) {
+    for (const p of pumps) {
+      if (Math.hypot(Input.mouse.x - p.x, Input.mouse.y - p.y) <= 32) {
+        if (selectedPumpId === p.id) {
+          p.active = !p.active;
+        } else {
+          selectedPumpId = p.id;
+        }
+        break;
+      }
+    }
+  }
+
+  for (const p of pumps) {
+    updatePump(p, dt);
+  }
+}
+
+function drawPump(pump, isSelected) {
+  ctx.save();
+  ctx.translate(Math.round(pump.x), Math.round(pump.y));
+
+  // Selection reticle
+  if (isSelected) {
+    ctx.strokeStyle = CONFIG.palette.warning;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-26, -26, 52, 52);
+  }
+
+  ctx.rotate(pump.tiltAngle);
+
+  // Outer brass housing
+  ctx.fillStyle = CONFIG.palette.brassDark;
+  ctx.fillRect(-16, -22, 32, 44);
+  ctx.fillStyle = pump.active ? CONFIG.palette.brassMid : CONFIG.palette.navy;
+  ctx.fillRect(-13, -19, 26, 38);
+
+  // Animated spiral helix
+  const phaseOffset = ((pump.rotationPhase % 10) + 10) % 10;
+  ctx.fillStyle = pump.active ? CONFIG.palette.pumpGlow : CONFIG.palette.brassLight;
+  for (let y = -16 + phaseOffset; y <= 16; y += 10) {
+    ctx.fillRect(-10, Math.round(y), 20, 4);
+  }
+
+  // Pump rotation / direction indicator arrow
+  ctx.fillStyle = pump.direction > 0 ? CONFIG.palette.pumpGlow : CONFIG.palette.warning;
+  ctx.beginPath();
+  ctx.moveTo(0, -30);
+  ctx.lineTo(-7, -21);
+  ctx.lineTo(7, -21);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function renderPumps() {
+  for (const p of pumps) {
+    drawPump(p, p.id === selectedPumpId);
+  }
 }
